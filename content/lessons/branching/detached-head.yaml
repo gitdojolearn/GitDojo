@@ -51,7 +51,17 @@ content:
             - { id: C, parent: B, message: Add article list }
           branches: { main: C }
           head: A
-      - caption: A commit made here belongs to no branch until you create one with `git switch -c`.
+      - caption: Committing while detached creates commit E with HEAD pointing right at it, and no branch yet.
+        command: git commit -m "Try type scale draft"
+        graph:
+          commits:
+            - { id: A, message: Initial commit }
+            - { id: B, parent: A, message: Switch to compact font }
+            - { id: C, parent: B, message: Add article list }
+            - { id: E, parent: A, message: Try type scale draft }
+          branches: { main: C }
+          head: E
+      - caption: "`git switch -c` attaches a new branch to commit E so it survives when you leave."
         command: git switch -c experiment/type-scale
         graph:
           commits:
@@ -110,6 +120,13 @@ objectives:
       branch: experiment/type-scale
       notOn: main
 
+  - id: older-base
+    description: "`experiment/type-scale` starts from an older commit rather than `main`'s tip."
+    validator:
+      type: commit_not_on_branch
+      branch: experiment/type-scale
+      message: Add article list
+
   - id: back-on-main
     description: Switch back to `main`.
     validator:
@@ -128,6 +145,9 @@ hints:
   experiment-commit:
     - Stage and commit `draft.md` on `experiment/type-scale`.
     - Run `git add draft.md`, then `git commit -m "Try type scale draft"`.
+  older-base:
+    - If `experiment/type-scale` contains `Add article list`, HEAD was detached at `main`'s tip instead of an older commit.
+    - Delete the branch (`git switch main`, then `git branch -D experiment/type-scale`) and start again from `git switch --detach HEAD~2`.
   back-on-main:
     - Your experiment is safely saved on `experiment/type-scale`; now return to `main`.
     - Run `git switch main`.

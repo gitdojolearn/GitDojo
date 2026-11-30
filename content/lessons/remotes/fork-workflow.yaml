@@ -110,9 +110,13 @@ objectives:
   - id: feature-rebased
     description: Rebase `feature/shortcuts` onto `main` so your work sits linearly on top of upstream's commit.
     validator:
-      type: branch_rebased
+      type: branch_history
       branch: feature/shortcuts
-      onto: main
+      messages:
+        - Add keyboard shortcuts
+        - Fix dark mode contrast
+        - Initial commit
+      complete: true
 
   - id: fork-updated
     description: Push your updated `main` to your fork (`origin`).
@@ -120,7 +124,7 @@ objectives:
       type: remote_branch_points_to_commit
       remote: origin
       branch: main
-      sameAs: main
+      message: Fix dark mode contrast
 
 hints:
   fetched-upstream:
@@ -159,6 +163,8 @@ adaptiveHints:
     when:
       - type: merge_commit_exists
         branch: feature/shortcuts
+      - type: current_branch
+        branch: feature/shortcuts
     hints:
       - "`main` was merged into `feature/shortcuts`, creating a merge commit instead of a linear rebased branch."
       - Undo the merge and rebase `feature/shortcuts` onto `main` instead.
@@ -167,9 +173,13 @@ adaptiveHints:
   - id: rebased-not-pushed
     objective: fork-updated
     when:
-      - type: branch_rebased
+      - type: branch_history
         branch: feature/shortcuts
-        onto: main
+        messages:
+          - Add keyboard shortcuts
+          - Fix dark mode contrast
+          - Initial commit
+        complete: true
       - type: current_branch
         branch: feature/shortcuts
     hints:

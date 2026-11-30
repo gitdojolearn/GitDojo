@@ -623,6 +623,43 @@ describe("curriculum walkthroughs", async () => {
     ]);
     expect(progress.completed).toBe(true);
   });
+
+  it("enforces older base, full folder removal, env recovery, and real fork sync", async () => {
+    // Detaching at main's tip instead of an older commit must not complete detached-head.
+    const detachedAtTip = await play(byId("detached-head"), [
+      "git switch --detach",
+      "git add draft.md",
+      'git commit -m "Try type scale draft"',
+      "git switch -c experiment/type-scale",
+      "git switch main",
+    ]);
+    expect(detachedAtTip.completed).toBe(false);
+    expect(detachedAtTip.currentObjectiveId).toBe("older-base");
+
+    // Removing only one file inside dist/ leaves remove-dist-styles incomplete.
+    const partialDist = await play(byId("git-rm"), ["git rm dist/bundle.js"]);
+    expect(partialDist.currentObjectiveId).toBe("remove-dist-styles");
+
+    // Recovering from an accidental plain `git rm .env` with `--source HEAD --staged --worktree` works.
+    const recoveredEnv = await play(byId("git-rm"), [
+      "git rm -r dist",
+      "git rm .env",
+      "git restore --source HEAD --staged --worktree .env",
+      "git rm --cached .env",
+      'git commit -m "Remove build output and untrack .env"',
+    ]);
+    expect(recoveredEnv.completed).toBe(true);
+
+    // Resetting main back to Initial commit after main-updated must not pass feature-rebased or fork-updated.
+    const resetForkMain = await play(byId("fork-workflow"), [
+      "git remote add upstream gitdojo://simulated/upstream.git",
+      "git fetch upstream",
+      "git rebase upstream/main",
+      "git reset --hard HEAD~1",
+    ]);
+    expect(resetForkMain.completed).toBe(false);
+    expect(resetForkMain.currentObjectiveId).toBe("feature-rebased");
+  });
 });
 
 const PRICING_RESOLVED = [
