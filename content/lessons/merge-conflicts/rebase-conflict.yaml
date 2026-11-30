@@ -1,0 +1,164 @@
+# Lesson: Resolve Conflicts During a Rebase
+# Schema and authoring guide: docs/lesson-authoring.md
+id: rebase-conflict
+slug: rebase-conflict
+title: Resolve Conflicts During a Rebase
+type: interactive
+
+goal: Rebase a feature branch that conflicts with `main`, resolve the conflict, and finish replaying the remaining commits.
+
+description: |
+  Rebasing replays your branch's commits one by one on top of a new base. When one of those
+  commits edits the same line as the base branch, Git pauses mid-rebase and asks you to resolve
+  the conflict — just like in a merge, except you resume with `git rebase --continue` instead of
+  `git commit`.
+
+  On `feature/welcome`, you updated `src/banner.ts` and added `src/hours.ts`. Meanwhile `main`
+  also edited `src/banner.ts`. Rebase `feature/welcome` onto `main`, resolve `src/banner.ts`,
+  stage it, and continue the rebase so both commits replay cleanly.
+
+difficulty: intermediate
+
+concepts:
+  - rebase
+  - merge-conflicts
+  - conflict-resolution
+
+commands:
+  - git rebase
+  - git add
+  - git rebase --continue
+  - git rebase --skip
+  - git rebase --abort
+
+content:
+  - type: diagram
+    title: How a rebase conflict unfolds
+    ascii: |
+      1. git rebase main           Git stops on the conflicting commit
+      2. edit src/banner.ts        keep what you want, delete the markers, save
+      3. git add src/banner.ts     mark the conflict resolved
+      4. git rebase --continue     finish this commit and replay the rest
+
+  - type: comparison
+    title: Three ways to handle a paused rebase
+    columns:
+      - title: --continue
+        items:
+          - Use after resolving and staging the conflicted file
+          - Records the replayed commit and moves to the next one
+      - title: --skip
+        items:
+          - Drops the commit that conflicted and moves to the next one
+          - Useful when `main` already includes the same change
+      - title: --abort
+        items:
+          - Cancels the entire rebase
+          - Restores the branch and working tree to how they started
+
+  - type: callout
+    tone: warning
+    title: Ours and theirs are flipped during rebase
+    body: >-
+      When rebasing `feature/welcome` onto `main`, Git checks out `main` first and then replays
+      your commits on top. That means `HEAD` in the conflict markers is `main` (the new base),
+      and the bottom half is your feature commit.
+
+setup:
+  initializeGit: true
+  commits:
+    - message: Initial commit
+      files:
+        README.md: |
+          # Bookstore
+        src/banner.ts: |
+          export const title = "Bookstore";
+          export const subtitle = "Open daily";
+    - message: Update banner greeting
+      branch: feature/welcome
+      files:
+        src/banner.ts: |
+          export const title = "Bookstore";
+          export const subtitle = "Welcome, reader!";
+    - message: Add hours notice
+      branch: feature/welcome
+      files:
+        src/hours.ts: |
+          export const hours = "9am-6pm";
+    - message: Show seasonal tagline
+      files:
+        src/banner.ts: |
+          export const title = "Bookstore";
+          export const subtitle = "Autumn reading picks";
+  currentBranch: feature/welcome
+
+objectives:
+  - id: hit-conflict
+    description: Rebase `feature/welcome` onto `main`. Git pauses on the conflict in `src/banner.ts`.
+    validator:
+      type: conflict_exists
+      file: src/banner.ts
+
+  - id: resolved
+    description: Edit `src/banner.ts` to remove the conflict markers, save it, and stage it with `git add`.
+    validator:
+      type: all_conflicts_resolved
+
+  - id: rebased
+    description: Continue the rebase so `feature/welcome` sits linearly on top of `main`.
+    validator:
+      type: branch_rebased
+      branch: feature/welcome
+      onto: main
+
+  - id: clean
+    description: The rebase is finished and the working tree is clean.
+    validator:
+      type: clean_worktree
+
+hints:
+  hit-conflict:
+    - You are already on `feature/welcome`; replay its commits onto `main`.
+    - Run `git rebase main`.
+  resolved:
+    - Click **Resolve** next to `src/banner.ts`, keep the subtitle line you want, delete the three marker lines, and save.
+    - Mark the file as resolved by staging it.
+    - Run `git add src/banner.ts`.
+  rebased:
+    - All conflicts are resolved, and the rebase is waiting to resume and replay `Add hours notice`.
+    - Run `git rebase --continue`.
+  clean:
+    - Run `git status` to verify no rebase or local modification remains.
+
+# Offered while the learner is in one of these states; see docs/lesson-authoring.md#adaptive-hints.
+adaptiveHints:
+  - id: edited-not-staged
+    objective: resolved
+    when:
+      - type: conflict_ready_to_stage
+        file: src/banner.ts
+    hints:
+      - The conflict markers are gone from `src/banner.ts`, but Git still considers it unresolved until you stage it.
+      - Stage `src/banner.ts` with `git add`.
+      - Run `git add src/banner.ts`.
+
+  - id: aborted-before-resolving
+    objective: resolved
+    when:
+      - type: clean_worktree
+      - type: commit_not_on_branch
+        branch: feature/welcome
+        message: Show seasonal tagline
+    hints:
+      - No rebase is in progress any more, so `feature/welcome` is still on the old base. Was the rebase aborted?
+      - Start the rebase again to return to the conflict.
+      - Run `git rebase main`.
+
+  - id: resolved-not-continued
+    objective: rebased
+    when:
+      - type: all_conflicts_resolved
+    hints:
+      - "`src/banner.ts` is resolved and staged, and the rebase is paused waiting for you to continue."
+      - Resume the rebase so Git replays the remaining commit (`Add hours notice`).
+      - Run `git rebase --continue`.

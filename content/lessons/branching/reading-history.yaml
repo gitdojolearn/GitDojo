@@ -1,0 +1,153 @@
+# Lesson: Read a Branchy History
+# Schema and authoring guide: docs/lesson-authoring.md
+id: reading-history
+slug: reading-history
+title: Read a Branchy History
+type: interactive
+
+goal: Explore a multi-branch history with `git log` flags, locate a specific change, and mark it with a tag or branch.
+
+description: |
+  A plain `git log` only shows commits reachable from your current branch. When several branches
+  exist, flags like `--graph --all --oneline`, `-n`, `--stat` and `-p` let you see the whole
+  shape of the repository and inspect what each commit actually changed.
+
+  Use `git log` to find which commit on `feature/pricing` changed `src/price.js`, tag it as
+  `tax-change`, and create a `review/catalog` branch at the tip of `feature/catalog`.
+
+difficulty: beginner
+
+concepts:
+  - history
+  - git-log
+  - branches
+
+commands:
+  - git log --graph --all --oneline
+  - git log -n
+  - git log --stat
+  - git log -p
+  - git tag
+  - git branch
+
+content:
+  - type: comparison
+    title: Useful git log views
+    columns:
+      - title: Overview
+        items:
+          - "`git log --graph --all --oneline` — every branch in one compact tree"
+          - "`git log -n 3` — only the newest 3 commits"
+          - "`git log <branch>` — walk a branch without switching to it"
+      - title: Details
+        items:
+          - "`git log --stat` — which files each commit changed"
+          - "`git log -p` — the full line-by-line patch for each commit"
+          - "Combine them: `git log -n 2 --stat feature/pricing`"
+
+  - type: example
+    title: Seeing all branches at once
+    command: git log --graph --all --oneline
+    output: |
+      * 9a1e3c4 (HEAD -> main) Add search input
+      | * 5f4c2b1 (feature/catalog) Add product list
+      |/
+      | * 8d2e1a9 (feature/pricing) Add shipping banner
+      | * 3c7b4f0 Raise tax rate to 8%
+      |/
+      * 2a9d0e1 Update store title
+      * 1b4f6c2 Initial commit
+    explanation: >-
+      `--all` includes every branch, `--graph` draws how lines split and join, and `--oneline`
+      keeps each commit to one compact line.
+
+  - type: callout
+    tone: note
+    body: >-
+      `git log` is read-only: it never modifies your repository. Each objective below checks the
+      tag or branch you create after reading the history.
+
+setup:
+  initializeGit: true
+  commits:
+    - message: Initial commit
+      files:
+        README.md: |
+          # Corner Shop
+        src/price.js: |
+          export const tax = 0.05;
+    - message: Update store title
+      files:
+        README.md: |
+          # Corner Shop
+
+          Neighborhood groceries.
+    - message: Raise tax rate to 8%
+      branch: feature/pricing
+      files:
+        src/price.js: |
+          export const tax = 0.08;
+    - message: Add shipping banner
+      branch: feature/pricing
+      files:
+        banner.html: |
+          <p>Free shipping</p>
+    - message: Add product list
+      branch: feature/catalog
+      files:
+        catalog.js: |
+          export const items = [];
+    - message: Add search input
+      files:
+        README.md: |
+          # Corner Shop
+
+          Browse our catalog.
+
+objectives:
+  - id: tag-tax-change
+    description: Create a tag named `tax-change` on the commit that modified `src/price.js` (`Raise tax rate to 8%`).
+    validator:
+      type: tag_exists
+      tag: tax-change
+      message: Raise tax rate to 8%
+
+  - id: branch-at-catalog
+    description: Create a branch named `review/catalog` pointing at the tip of `feature/catalog`.
+    validator:
+      type: branch_points_to_commit
+      branch: review/catalog
+      message: Add product list
+
+hints:
+  tag-tax-change:
+    - Run `git log --graph --all --oneline` to see every branch, then `git log --stat feature/pricing` (or `git log -p -n 2 feature/pricing`) to see which commit touched `src/price.js`.
+    - "The commit is one step behind `feature/pricing`'s tip: `feature/pricing~1` (or use its short commit id)."
+    - Run `git tag tax-change feature/pricing~1`.
+  branch-at-catalog:
+    - "`git branch <name> <start-point>` creates a branch at any commit or branch tip without switching to it."
+    - Run `git branch review/catalog feature/catalog`.
+
+# Offered while the learner is in one of these states; see docs/lesson-authoring.md#adaptive-hints.
+adaptiveHints:
+  - id: tagged-branch-tip
+    objective: tag-tax-change
+    when:
+      - type: tag_exists
+        tag: tax-change
+        message: Add shipping banner
+    hints:
+      - "`tax-change` is on `Add shipping banner`, which only added `banner.html`."
+      - "Check `git log --stat feature/pricing`: the commit that changed `src/price.js` is one step earlier (`feature/pricing~1`)."
+      - Run `git tag -d tax-change`, then `git tag tax-change feature/pricing~1`.
+
+  - id: tagged-main
+    objective: tag-tax-change
+    when:
+      - type: tag_exists
+        tag: tax-change
+        message: Add search input
+    hints:
+      - "`tax-change` is on `main`'s tip (`Add search input`). The `src/price.js` change lives on `feature/pricing`."
+      - Delete the tag and put it on `feature/pricing~1`.
+      - Run `git tag -d tax-change`, then `git tag tax-change feature/pricing~1`.
