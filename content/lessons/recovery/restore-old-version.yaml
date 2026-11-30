@@ -1,0 +1,159 @@
+# Lesson: Bring Back an Old Version of a File
+# Schema and authoring guide: docs/lesson-authoring.md
+id: restore-old-version
+slug: restore-old-version
+title: Bring Back an Old Version of a File
+type: interactive
+
+goal: Inspect a file at an older commit with `git show`, restore that version with `git restore --source`, and commit the fix.
+
+description: |
+  A few commits ago, someone accidentally zeroed out the timeout and retry settings in
+  `config.json`, and more commits landed after it. You do not want to roll back the whole
+  repository — you only want the old working version of `config.json` back.
+
+  Inspect `config.json` at `HEAD~2` with `git show`, restore that file with `git restore --source`,
+  and commit the fix.
+
+difficulty: beginner
+
+concepts:
+  - restore
+  - git-show
+  - history
+
+commands:
+  - git log --oneline
+  - git show <commit>:<path>
+  - git restore --source
+  - git add
+  - git commit
+
+content:
+  - type: example
+    title: Reading a file from an older commit
+    command: git show HEAD~2:config.json
+    output: |
+      {
+        "timeout": 30,
+        "retries": 3
+      }
+    explanation: >-
+      `<commit>:<path>` prints any file exactly as it looked at that commit, without changing
+      your working tree or moving HEAD.
+
+  - type: example
+    title: Restoring one file from history
+    command: git restore --source HEAD~2 config.json
+    explanation: >-
+      Copies `config.json` from `HEAD~2` into your working tree while leaving every other file
+      and commit untouched. Stage and commit it like any other edit.
+
+  - type: callout
+    tone: tip
+    body: >-
+      Unlike `git reset` or `git revert`, `git restore --source <commit> <path>` affects only
+      the file you name. Everything else on `main` — including newer commits — stays intact.
+
+setup:
+  initializeGit: true
+  commits:
+    - message: Initial config
+      files:
+        README.md: |
+          # API Client
+        config.json: |
+          {
+            "timeout": 30,
+            "retries": 3
+          }
+    - message: Add footer
+      files:
+        footer.html: |
+          <footer>GitDojo</footer>
+    - message: Tweak timeout setting
+      files:
+        config.json: |
+          {
+            "timeout": 0,
+            "retries": 0
+          }
+    - message: Update README
+      files:
+        README.md: |
+          # API Client
+
+          Configured via config.json.
+
+objectives:
+  - id: config-restored
+    description: "Restore `config.json` in your working tree to its earlier working contents (`timeout: 30`, `retries: 3`)."
+    validator:
+      type: file_content
+      file: config.json
+      content: |
+        {
+          "timeout": 30,
+          "retries": 3
+        }
+
+  - id: config-committed
+    description: Commit the restored file with the message `Restore working config.json`.
+    validator:
+      type: commit_changes
+      branch: main
+      message: Restore working config.json
+      files: [config.json]
+
+  - id: committed-clean
+    description: "`config.json` is committed and unchanged."
+    validator:
+      type: file_committed
+      file: config.json
+
+hints:
+  config-restored:
+    - Run `git log --oneline` to find the commits before `Tweak timeout setting`, then check `git show HEAD~2:config.json`.
+    - "`git restore --source <commit> <file>` copies an older commit's version of one file into your working tree."
+    - Run `git restore --source HEAD~2 config.json`.
+  config-committed:
+    - "`git restore --source` puts the restored file in your working tree; stage and commit it."
+    - Run `git add config.json`, then `git commit -m "Restore working config.json"`.
+  committed-clean:
+    - Make sure no extra unstaged edits remain in `config.json`.
+
+# Offered while the learner is in one of these states; see docs/lesson-authoring.md#adaptive-hints.
+adaptiveHints:
+  - id: restored-not-staged
+    objective: config-committed
+    when:
+      - type: file_content
+        file: config.json
+        content: |
+          {
+            "timeout": 30,
+            "retries": 3
+          }
+      - type: file_status
+        file: config.json
+        status: modified
+    hints:
+      - "`config.json` has the old working settings back in your working tree, but it is not staged yet."
+      - Stage `config.json` and commit it.
+      - Run `git add config.json`, then `git commit -m "Restore working config.json"`.
+
+  - id: staged-not-committed
+    objective: config-committed
+    when:
+      - type: file_content
+        file: config.json
+        content: |
+          {
+            "timeout": 30,
+            "retries": 3
+          }
+      - type: file_staged
+        file: config.json
+    hints:
+      - "`config.json` is staged and ready to be recorded."
+      - Run `git commit -m "Restore working config.json"`.

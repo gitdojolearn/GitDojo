@@ -97,9 +97,12 @@ describe("courses", () => {
     expect(outline.lessons.map((lesson) => lesson.title)).toEqual([
       "What is a Branch?",
       "Understanding HEAD",
+      "Explore in Detached HEAD",
       "Create Your First Branch",
       "Switch Between Branches",
       "Commit on a Feature Branch",
+      "Rename and Clean Up Branches",
+      "Read a Branchy History",
       "Branching Challenge",
     ]);
   });
@@ -362,6 +365,83 @@ const SOLUTIONS: Record<string, PlayStep[]> = {
     { write: ".gitignore", content: "node_modules/\n*.log\n.env\n" },
     "git add .gitignore",
     'git commit -m "Ignore logs, node_modules and .env"',
+  ],
+  "git-rm": [
+    "git rm -r dist",
+    "git rm --cached .env",
+    'git commit -m "Remove build output and untrack .env"',
+  ],
+  "git-checkout": [
+    "git checkout -b feature/legacy",
+    "git checkout -- config.js",
+    "git checkout main",
+  ],
+  "branch-cleanup": [
+    "git branch -v",
+    "git branch -m featrue/header feature/header",
+    "git branch -d feature/footer",
+    "git branch -D spike/grid",
+  ],
+  "reading-history": [
+    "git log --graph --all --oneline",
+    "git log --stat feature/pricing",
+    "git tag tax-change feature/pricing~1",
+    "git branch review/catalog feature/catalog",
+  ],
+  "detached-head": [
+    "git switch --detach HEAD~2",
+    "git add draft.md",
+    'git commit -m "Try type scale draft"',
+    "git switch -c experiment/type-scale",
+    "git switch main",
+  ],
+  "compare-branches": [
+    "git diff main..feature/search",
+    "git diff main feature/search -- debug.js",
+    "git switch feature/search",
+    "git rm debug.js",
+    'git commit -m "Remove debug helper"',
+    "git switch main",
+    "git merge feature/search",
+  ],
+  "merge-options": [
+    "git merge --ff-only bugfix/conflict",
+    "git merge bugfix/conflict",
+    "git merge --abort",
+    "git merge --no-ff feature/badge",
+  ],
+  "restore-old-version": [
+    "git show HEAD~2:config.json",
+    "git restore --source HEAD~2 config.json",
+    "git add config.json",
+    'git commit -m "Restore working config.json"',
+  ],
+  "multiple-stashes": [
+    'git stash push -m "dark theme"',
+    'git stash push -u -m "draft notes"',
+    "git stash list",
+    "git stash show stash@{1}",
+    "git stash apply stash@{1}",
+    "git stash drop stash@{0}",
+  ],
+  "rebase-conflict": [
+    "git rebase main",
+    {
+      write: "src/banner.ts",
+      content:
+        'export const title = "Bookstore";\nexport const subtitle = "Welcome, reader! Autumn reading picks";\n',
+    },
+    "git add src/banner.ts",
+    "git rebase --continue",
+  ],
+  "fork-workflow": [
+    "git remote add upstream gitdojo://simulated/upstream.git",
+    "git fetch upstream",
+    "git rebase upstream/main",
+    "git switch feature/shortcuts",
+    "git rebase main",
+    "git switch main",
+    "git push",
   ],
   "recovery-challenge": [
     "git reflog",
@@ -948,6 +1028,153 @@ const STUCK: Record<string, { stuck: PlayStep[]; resolved: PlayStep[] | "reset" 
       'git commit -m "Add export button"',
     ],
     resolved: ["git stash drop"],
+  },
+  "git-rm/deleted-without-git-rm": {
+    stuck: [{ delete: "dist/bundle.js" }],
+    resolved: ["git rm -r dist"],
+  },
+  "git-rm/staged-not-committed": {
+    stuck: ["git rm -r dist", "git rm --cached .env"],
+    resolved: ['git commit -m "Remove build output and untrack .env"'],
+  },
+  "git-checkout/created-not-switched": {
+    stuck: ["git branch feature/legacy"],
+    resolved: ["git checkout feature/legacy"],
+  },
+  "git-checkout/config-staged": {
+    stuck: ["git checkout -b feature/legacy", "git add config.js"],
+    resolved: ["git restore --staged config.js", "git checkout -- config.js"],
+  },
+  "branch-cleanup/copied-instead-of-renamed": {
+    stuck: ["git branch feature/header featrue/header"],
+    resolved: ["git branch -D featrue/header"],
+  },
+  "branch-cleanup/on-branch-to-delete": {
+    stuck: ["git branch -m featrue/header feature/header", "git switch feature/footer"],
+    resolved: ["git switch main", "git branch -d feature/footer"],
+  },
+  "reading-history/tagged-branch-tip": {
+    stuck: ["git tag tax-change feature/pricing"],
+    resolved: ["git tag -d tax-change", "git tag tax-change feature/pricing~1"],
+  },
+  "reading-history/tagged-main": {
+    stuck: ["git tag tax-change"],
+    resolved: ["git tag -d tax-change", "git tag tax-change feature/pricing~1"],
+  },
+  "detached-head/draft-staged-not-committed": {
+    stuck: [
+      "git switch --detach HEAD~2",
+      "git switch -c experiment/type-scale",
+      "git add draft.md",
+    ],
+    resolved: ['git commit -m "Try type scale draft"'],
+  },
+  "detached-head/still-on-experiment": {
+    stuck: [
+      "git switch --detach HEAD~2",
+      "git add draft.md",
+      'git commit -m "Try type scale draft"',
+      "git switch -c experiment/type-scale",
+    ],
+    resolved: ["git switch main"],
+  },
+  "compare-branches/merged-with-debug": {
+    stuck: ["git merge feature/search"],
+    resolved: ["git reset --hard HEAD~1"],
+  },
+  "compare-branches/cleaned-not-merged": {
+    stuck: ["git switch feature/search", "git rm debug.js", 'git commit -m "Remove debug helper"'],
+    resolved: ["git switch main", "git merge feature/search"],
+  },
+  "merge-options/committed-conflict-merge": {
+    stuck: [
+      "git merge bugfix/conflict",
+      { write: "config.js", content: 'export const mode = "strict";\n' },
+      "git add config.js",
+      "git commit",
+    ],
+    resolved: ["git reset --hard HEAD~1"],
+  },
+  "merge-options/fast-forwarded-badge": {
+    stuck: ["git merge bugfix/conflict", "git merge --abort", "git merge feature/badge"],
+    resolved: ["git reset --hard HEAD~1", "git merge --no-ff feature/badge"],
+  },
+  "restore-old-version/restored-not-staged": {
+    stuck: ["git restore --source HEAD~2 config.json"],
+    resolved: ["git add config.json", 'git commit -m "Restore working config.json"'],
+  },
+  "restore-old-version/staged-not-committed": {
+    stuck: ["git restore --source HEAD~2 config.json", "git add config.json"],
+    resolved: ['git commit -m "Restore working config.json"'],
+  },
+  "multiple-stashes/both-in-one-stash": {
+    stuck: ['git stash push -u -m "everything"'],
+    resolved: [
+      "git stash pop",
+      'git stash push -m "dark theme"',
+      'git stash push -u -m "draft notes"',
+    ],
+  },
+  "multiple-stashes/applied-wrong-stash": {
+    stuck: [
+      'git stash push -m "dark theme"',
+      'git stash push -u -m "draft notes"',
+      "git stash apply stash@{0}",
+    ],
+    resolved: ["git stash apply stash@{1}"],
+  },
+  "rebase-conflict/edited-not-staged": {
+    stuck: [
+      "git rebase main",
+      {
+        write: "src/banner.ts",
+        content: 'export const title = "Bookstore";\nexport const subtitle = "Welcome, reader!";\n',
+      },
+    ],
+    resolved: ["git add src/banner.ts"],
+  },
+  "rebase-conflict/aborted-before-resolving": {
+    stuck: ["git rebase main", "git rebase --abort"],
+    resolved: ["git rebase main"],
+  },
+  "rebase-conflict/resolved-not-continued": {
+    stuck: [
+      "git rebase main",
+      {
+        write: "src/banner.ts",
+        content: 'export const title = "Bookstore";\nexport const subtitle = "Welcome, reader!";\n',
+      },
+      "git add src/banner.ts",
+    ],
+    resolved: ["git rebase --continue"],
+  },
+  "fork-workflow/on-feature-before-updating-main": {
+    stuck: [
+      "git remote add upstream gitdojo://simulated/upstream.git",
+      "git fetch upstream",
+      "git switch feature/shortcuts",
+    ],
+    resolved: ["git switch main", "git rebase upstream/main"],
+  },
+  "fork-workflow/merged-instead-of-rebased": {
+    stuck: [
+      "git remote add upstream gitdojo://simulated/upstream.git",
+      "git fetch upstream",
+      "git rebase upstream/main",
+      "git switch feature/shortcuts",
+      "git merge main",
+    ],
+    resolved: ["git reset --hard HEAD~1", "git rebase main"],
+  },
+  "fork-workflow/rebased-not-pushed": {
+    stuck: [
+      "git remote add upstream gitdojo://simulated/upstream.git",
+      "git fetch upstream",
+      "git rebase upstream/main",
+      "git switch feature/shortcuts",
+      "git rebase main",
+    ],
+    resolved: ["git switch main", "git push"],
   },
 };
 

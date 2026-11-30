@@ -1,0 +1,151 @@
+# Lesson: Juggle Several Stashes
+# Schema and authoring guide: docs/lesson-authoring.md
+id: multiple-stashes
+slug: multiple-stashes
+title: Juggle Several Stashes
+type: interactive
+
+goal: Name stashes, include untracked files with `-u`, inspect the stash stack, apply a specific entry, and drop the one you no longer need.
+
+description: |
+  The stash is a **stack**, not a single slot. When you have more than one piece of unfinished
+  work, naming each entry with `git stash push -m` keeps them easy to tell apart, and `-u`
+  includes untracked files that plain `git stash` leaves behind.
+
+  You have an edit in `theme.css` and an untracked `draft.txt`. Save `theme.css` in a named
+  stash first, then stash `draft.txt` in a second stash using `-u`. Inspect both with
+  `git stash list` and `git stash show`, bring `theme.css` back while keeping its stash entry,
+  and drop the `draft.txt` stash you no longer need.
+
+difficulty: intermediate
+
+concepts:
+  - stash
+  - untracked-files
+
+commands:
+  - git stash push -m
+  - git stash push -u
+  - git stash list
+  - git stash show
+  - git stash apply
+  - git stash pop
+  - git stash drop
+
+content:
+  - type: comparison
+    title: Managing multiple stashes
+    columns:
+      - title: Saving
+        items:
+          - '`git stash push -m "dark theme"` — adds a readable label'
+          - '`git stash push -u -m "draft notes"` — also stashes untracked files'
+          - Newest entry is always `stash@{0}`, pushing older ones to `stash@{1}`, `stash@{2}`
+      - title: Inspecting and using
+        items:
+          - "`git stash list` — shows every entry with its index and message"
+          - "`git stash show stash@{1}` — shows which files an entry changes"
+          - "`git stash apply stash@{1}` — reapplies without removing it"
+          - "`git stash drop stash@{0}` — deletes one specific entry"
+
+  - type: example
+    title: Reading the stash stack
+    command: git stash list
+    output: |
+      stash@{0}: On main: draft notes
+      stash@{1}: On main: dark theme
+    explanation: >-
+      Entries are numbered newest first. Applying `stash@{1}` leaves both entries in place;
+      dropping `stash@{0}` removes the top entry and shifts `dark theme` up to `stash@{0}`.
+
+  - type: callout
+    tone: tip
+    body: >-
+      Prefer `git stash apply stash@{n}` over `git stash pop stash@{n}` when you want to keep a
+      backup in the stack until you are sure the changes fit cleanly.
+
+setup:
+  initializeGit: true
+  commits:
+    - message: Initial commit
+      files:
+        README.md: |
+          # Reader App
+        theme.css: |
+          body { background: white; }
+  files:
+    theme.css: |
+      body { background: #111; }
+    draft.txt: |
+      Dark mode typography notes
+
+objectives:
+  - id: first-stash
+    description: Save the `theme.css` edit as a named stash (`git stash push -m "dark theme"`).
+    validator:
+      type: stash_count
+      count: 1
+
+  - id: second-stash
+    description: Save the untracked `draft.txt` in a second stash using `-u`.
+    validator:
+      type: stash_count
+      count: 2
+
+  - id: apply-theme
+    description: Apply the `dark theme` stash (`stash@{1}`) so `theme.css` has the dark background again.
+    validator:
+      type: file_content
+      file: theme.css
+      content: |
+        body { background: #111; }
+
+  - id: drop-unused
+    description: Drop the `draft notes` stash (`stash@{0}`) so only one stash entry remains.
+    validator:
+      type: stash_count
+      count: 1
+
+hints:
+  first-stash:
+    - Plain `git stash push -m "..."` saves modified tracked files (`theme.css`) and leaves untracked files (`draft.txt`) alone.
+    - Run `git stash push -m "dark theme"`.
+  second-stash:
+    - "`draft.txt` is untracked, so `git stash` without `-u` ignores it."
+    - Add `-u` (or `--include-untracked`) to stash untracked files too.
+    - Run `git stash push -u -m "draft notes"`.
+  apply-theme:
+    - Run `git stash list` and `git stash show stash@{1}` to verify which entry holds `theme.css`.
+    - "`git stash apply stash@{1}` reapplies `dark theme` while keeping it in the stack."
+    - Run `git stash apply stash@{1}`.
+  drop-unused:
+    - Remove the unwanted `draft notes` entry by index while keeping the other stash.
+    - Run `git stash drop stash@{0}`.
+
+# Offered while the learner is in one of these states; see docs/lesson-authoring.md#adaptive-hints.
+adaptiveHints:
+  - id: both-in-one-stash
+    objective: second-stash
+    when:
+      - type: clean_worktree
+      - type: stash_count
+        count: 1
+    hints:
+      - Both `theme.css` and `draft.txt` went into one stash entry (likely because `-u` was used on the first stash).
+      - Pop that entry, then stash `theme.css` without `-u` first and `draft.txt` with `-u` second.
+      - Run `git stash pop`, then `git stash push -m "dark theme"` and `git stash push -u -m "draft notes"`.
+
+  - id: applied-wrong-stash
+    objective: apply-theme
+    when:
+      - type: file_status
+        file: draft.txt
+        status: untracked
+      - type: file_content
+        file: theme.css
+        content: |
+          body { background: white; }
+    hints:
+      - "`draft.txt` came back untracked, which means `stash@{0}` (`draft notes`) was applied instead of `stash@{1}` (`dark theme`)."
+      - Run `git stash list` to check the indexes, then apply the `dark theme` entry.
+      - Run `git stash apply stash@{1}`.

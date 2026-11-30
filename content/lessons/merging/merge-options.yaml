@@ -1,0 +1,160 @@
+# Lesson: Choose How a Merge Lands
+# Schema and authoring guide: docs/lesson-authoring.md
+id: merge-options
+slug: merge-options
+title: Choose How a Merge Lands
+type: interactive
+
+goal: Control merge behavior with `--ff-only`, `--no-ff`, and `--abort`.
+
+description: |
+  A plain `git merge` chooses for you: fast-forward when it can, or create a merge commit when
+  branches have diverged. Sometimes you want to decide explicitly:
+
+  - `--ff-only` refuses if a fast-forward is not possible.
+  - `--no-ff` always creates a merge commit, even when a fast-forward would work.
+  - `--abort` backs out cleanly when a merge stops on conflicts.
+
+  First see `--ff-only` refuse the diverged `bugfix/conflict` branch, start a regular merge to
+  see the conflict, and back out with `--abort`. Then merge `feature/badge` into `main` using
+  `--no-ff` so the feature keeps a merge commit in history.
+
+difficulty: intermediate
+
+concepts:
+  - merging
+  - fast-forward
+  - merge-commits
+
+commands:
+  - git merge --ff-only
+  - git merge --no-ff
+  - git merge --abort
+
+content:
+  - type: comparison
+    title: Three merge flags
+    columns:
+      - title: --ff-only
+        items:
+          - Succeeds only if the branch can fast-forward
+          - Aborts without touching files if branches diverged
+          - Great for keeping a strictly linear history
+      - title: --no-ff
+        items:
+          - Always records a two-parent merge commit
+          - Preserves the feature branch's shape in `git log --graph`
+          - Makes reverting an entire feature easier later
+      - title: --abort
+        items:
+          - Cancels an in-progress conflicted merge
+          - Restores every file to HEAD before the merge started
+
+  - type: callout
+    tone: tip
+    body: >-
+      Try `git merge --ff-only bugfix/conflict` first. Because `main` and `bugfix/conflict` both
+      moved on, Git refuses immediately (`Not possible to fast-forward, aborting.`) without
+      leaving conflict markers behind.
+
+setup:
+  initializeGit: true
+  commits:
+    - message: Initial commit
+      files:
+        README.md: |
+          # Status Board
+        config.js: |
+          export const mode = "standard";
+    - message: Try beta mode
+      branch: bugfix/conflict
+      files:
+        config.js: |
+          export const mode = "beta";
+    - message: Set strict mode
+      files:
+        config.js: |
+          export const mode = "strict";
+    - message: Add status badge
+      branch: feature/badge
+      files:
+        badge.js: |
+          export const badge = "ok";
+
+objectives:
+  - id: hit-conflict
+    description: Start merging `bugfix/conflict` into `main` and stop at the conflict in `config.js`.
+    validator:
+      type: conflict_exists
+      file: config.js
+
+  - id: aborted-clean
+    description: Back out of the conflicted merge cleanly with `git merge --abort`.
+    validator:
+      type: clean_worktree
+
+  - id: main-unchanged
+    description: "`main` is back at `Set strict mode` (the conflicted merge was aborted, not committed)."
+    validator:
+      type: branch_points_to_commit
+      branch: main
+      message: Set strict mode
+
+  - id: badge-merged
+    description: Merge `feature/badge` into `main`.
+    validator:
+      type: branches_merged
+      branch: feature/badge
+      into: main
+
+  - id: merge-commit
+    description: Keep an explicit merge commit on `main` using `--no-ff`.
+    validator:
+      type: merge_commit_exists
+      branch: main
+
+hints:
+  hit-conflict:
+    - Try `git merge --ff-only bugfix/conflict` first to see Git refuse a non-fast-forward merge.
+    - Then run a regular merge to trigger the conflict in `config.js`.
+    - Run `git merge bugfix/conflict`.
+  aborted-clean:
+    - You do not want to resolve this conflict right now — cancel the merge in progress.
+    - Run `git merge --abort`.
+  main-unchanged:
+    - If `bugfix/conflict` was committed instead of aborted, `main` moved forward.
+    - Run `git reset --hard HEAD~1` to return `main` to `Set strict mode`.
+  badge-merged:
+    - "`feature/badge` sits directly ahead of `main`, so a plain merge would fast-forward."
+    - Pass `--no-ff` so Git records a merge commit anyway.
+    - Run `git merge --no-ff feature/badge`.
+  merge-commit:
+    - A fast-forward leaves no two-parent merge commit. Undo it with `git reset --hard HEAD~1` and re-merge with `--no-ff`.
+    - Run `git merge --no-ff feature/badge`.
+
+# Offered while the learner is in one of these states; see docs/lesson-authoring.md#adaptive-hints.
+adaptiveHints:
+  - id: committed-conflict-merge
+    objective: main-unchanged
+    when:
+      - type: branches_merged
+        branch: bugfix/conflict
+        into: main
+    hints:
+      - "`bugfix/conflict` was resolved and merged into `main` instead of aborted."
+      - Reset `main` back one commit so it points at `Set strict mode` again.
+      - Run `git reset --hard HEAD~1`.
+
+  - id: fast-forwarded-badge
+    objective: merge-commit
+    when:
+      - type: branches_merged
+        branch: feature/badge
+        into: main
+      - type: branch_points_to_commit
+        branch: main
+        sameAs: feature/badge
+    hints:
+      - "`feature/badge` was fast-forwarded, so `main` points directly at `Add status badge` with no merge commit."
+      - Move `main` back one commit and merge again with `--no-ff`.
+      - Run `git reset --hard HEAD~1`, then `git merge --no-ff feature/badge`.

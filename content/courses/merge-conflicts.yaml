@@ -16,4 +16,5 @@ lessons:
   - reading-conflict-markers
   - resolve-first-conflict
   - multiple-file-conflict
+  - rebase-conflict
   - conflict-challenge

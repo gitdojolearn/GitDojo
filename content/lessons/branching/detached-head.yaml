@@ -1,0 +1,155 @@
+# Lesson: Explore in Detached HEAD
+# Schema and authoring guide: docs/lesson-authoring.md
+id: detached-head
+slug: detached-head
+title: Explore in Detached HEAD
+type: interactive
+
+goal: Visit an older commit in detached HEAD, make an experimental commit, and save it on a new branch before returning to `main`.
+
+description: |
+  Normally `HEAD` points to a branch name, and the branch points to a commit. If you check out a
+  commit directly with `git switch --detach`, `HEAD` points straight at that commit instead — a
+  state Git calls **detached HEAD**.
+
+  Detached HEAD is safe for looking around or trying an experiment, as long as you give any
+  commits you want to keep a branch name before leaving. Visit an older commit, commit the draft
+  notes in `draft.md`, save your work on `experiment/type-scale`, and return to `main`.
+
+difficulty: beginner
+
+concepts:
+  - detached-head
+  - head
+  - branches
+
+commands:
+  - git switch --detach
+  - git switch -c
+  - git switch
+  - git add
+  - git commit
+
+content:
+  - type: demo
+    title: Attached vs detached HEAD
+    steps:
+      - caption: Normally HEAD points to a branch name (`main`), which moves whenever you commit.
+        graph:
+          commits:
+            - { id: A, message: Initial commit }
+            - { id: B, parent: A, message: Switch to compact font }
+            - { id: C, parent: B, message: Add article list }
+          branches: { main: C }
+          head: main
+      - caption: "`git switch --detach HEAD~2` points HEAD directly at commit A."
+        command: git switch --detach HEAD~2
+        graph:
+          commits:
+            - { id: A, message: Initial commit }
+            - { id: B, parent: A, message: Switch to compact font }
+            - { id: C, parent: B, message: Add article list }
+          branches: { main: C }
+          head: A
+      - caption: A commit made here belongs to no branch until you create one with `git switch -c`.
+        command: git switch -c experiment/type-scale
+        graph:
+          commits:
+            - { id: A, message: Initial commit }
+            - { id: B, parent: A, message: Switch to compact font }
+            - { id: C, parent: B, message: Add article list }
+            - { id: E, parent: A, message: Try type scale draft }
+          branches: { main: C, experiment/type-scale: E }
+          head: experiment/type-scale
+
+  - type: callout
+    tone: warning
+    title: Leaving commits behind
+    body: >-
+      If you switch back to `main` without naming your detached commit, no branch points to it
+      any more. Git prints a warning with the commit id so you can still rescue it, and the
+      reflog remembers it for a while, but giving it a branch first is much simpler.
+
+setup:
+  initializeGit: true
+  commits:
+    - message: Initial commit
+      files:
+        README.md: |
+          # Field Notes
+        theme.css: |
+          body { font-size: 16px; }
+    - message: Switch to compact font
+      files:
+        theme.css: |
+          body { font-size: 14px; }
+    - message: Add article list
+      files:
+        articles.md: |
+          - Welcome
+  files:
+    draft.md: |
+      Test larger headings with 16px body text.
+
+objectives:
+  - id: detach
+    description: Detach HEAD at an older commit (for example `HEAD~2`, `Initial commit`).
+    validator:
+      type: head_detached
+
+  - id: experiment-branch
+    description: Create a branch named `experiment/type-scale` to hold your experiment.
+    validator:
+      type: branch_exists
+      branch: experiment/type-scale
+
+  - id: experiment-commit
+    description: Record a commit on `experiment/type-scale` that is not on `main`.
+    validator:
+      type: commit_on_branch
+      branch: experiment/type-scale
+      notOn: main
+
+  - id: back-on-main
+    description: Switch back to `main`.
+    validator:
+      type: current_branch
+      branch: main
+
+hints:
+  detach:
+    - "`git switch` refuses a bare commit id unless you ask to detach."
+    - "`git switch --detach <commit>` puts HEAD directly on that commit."
+    - Run `git switch --detach HEAD~2`.
+  experiment-branch:
+    - You can commit `draft.md` while detached and then run `git switch -c experiment/type-scale`, or create the branch first.
+    - "`git switch -c <branch>` creates a branch at HEAD and attaches HEAD to it."
+    - Run `git add draft.md`, `git commit -m "Try type scale draft"`, then `git switch -c experiment/type-scale`.
+  experiment-commit:
+    - Stage and commit `draft.md` on `experiment/type-scale`.
+    - Run `git add draft.md`, then `git commit -m "Try type scale draft"`.
+  back-on-main:
+    - Your experiment is safely saved on `experiment/type-scale`; now return to `main`.
+    - Run `git switch main`.
+
+# Offered while the learner is in one of these states; see docs/lesson-authoring.md#adaptive-hints.
+adaptiveHints:
+  - id: draft-staged-not-committed
+    objective: experiment-commit
+    when:
+      - type: file_staged
+        file: draft.md
+    hints:
+      - "`draft.md` is staged, waiting to be recorded in a commit."
+      - Commit it so `experiment/type-scale` has its own commit.
+      - Run `git commit -m "Try type scale draft"`.
+
+  - id: still-on-experiment
+    objective: back-on-main
+    when:
+      - type: current_branch
+        branch: experiment/type-scale
+    hints:
+      - Your experimental commit is safe on `experiment/type-scale`, and HEAD is still there.
+      - Switch back to `main` to finish.
+      - Run `git switch main`.

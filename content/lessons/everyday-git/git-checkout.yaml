@@ -1,0 +1,143 @@
+# Lesson: Read Older Tutorials: git checkout
+# Schema and authoring guide: docs/lesson-authoring.md
+id: git-checkout
+slug: git-checkout
+title: "Read Older Tutorials: git checkout"
+type: interactive
+
+goal: Recognize what `git checkout` does in older guides, and see how it maps to `git switch` and `git restore`.
+
+description: |
+  Many articles, Stack Overflow answers and READMEs still use `git checkout` for two very
+  different jobs: moving between branches and discarding edits to files. Git 2.23 split those
+  jobs into `git switch` and `git restore` to make them clearer, while keeping `git checkout`
+  working.
+
+  Follow an older workflow: create a branch with `git checkout -b`, discard a broken edit in
+  `config.js` with `git checkout --`, and move back to `main`.
+
+difficulty: beginner
+
+concepts:
+  - switch
+  - branches
+  - restore
+
+commands:
+  - git checkout -b
+  - git checkout
+  - git checkout --
+  - git switch
+  - git restore
+
+content:
+  - type: comparison
+    title: Old command vs modern command
+    columns:
+      - title: Older tutorials (git checkout)
+        items:
+          - "`git checkout main` — switch branches"
+          - "`git checkout -b feature/x` — create and switch"
+          - "`git checkout -- file.js` — discard unstaged edits"
+      - title: Modern Git (switch / restore)
+        items:
+          - "`git switch main` — switch branches"
+          - "`git switch -c feature/x` — create and switch"
+          - "`git restore file.js` — discard unstaged edits"
+
+  - type: callout
+    tone: tip
+    title: Why the double dash `--`?
+    body: >-
+      In `git checkout -- config.js`, `--` tells Git that everything after it is a file path, not
+      a branch name. Without it, a branch and a file with the same name would be ambiguous.
+      `git switch` and `git restore` avoid that confusion altogether.
+
+setup:
+  initializeGit: true
+  commits:
+    - message: Initial commit
+      files:
+        README.md: |
+          # Portal
+        config.js: |
+          export const port = 3000;
+    - message: Add welcome banner
+      files:
+        banner.txt: |
+          Welcome to Portal
+  files:
+    config.js: |
+      export const port = 9999; // broken test
+
+objectives:
+  - id: create-branch
+    description: Create a branch called `feature/legacy` (older style `git checkout -b`, modern `git switch -c`).
+    validator:
+      type: branch_exists
+      branch: feature/legacy
+
+  - id: on-branch
+    description: You are on `feature/legacy`.
+    validator:
+      type: current_branch
+      branch: feature/legacy
+
+  - id: discard-config
+    description: Discard the broken edit in `config.js` (older style `git checkout -- config.js`, modern `git restore config.js`).
+    validator:
+      type: file_content
+      file: config.js
+      content: |
+        export const port = 3000;
+
+  - id: back-to-main
+    description: Switch back to `main` (older style `git checkout main`, modern `git switch main`).
+    validator:
+      type: current_branch
+      branch: main
+
+  - id: clean
+    description: The working tree is clean.
+    validator:
+      type: clean_worktree
+
+hints:
+  create-branch:
+    - "`git checkout -b <name>` creates a branch and switches to it in one command — the older form of `git switch -c <name>`."
+    - Run `git checkout -b feature/legacy`.
+  on-branch:
+    - Move HEAD onto the new branch.
+    - Run `git checkout feature/legacy`.
+  discard-config:
+    - "`git checkout -- <file>` overwrites the file with the staged version, just like `git restore <file>`."
+    - Run `git checkout -- config.js`.
+  back-to-main:
+    - Switch branches back to `main`.
+    - Run `git checkout main`.
+  clean:
+    - Check `git status` to see if anything is still modified or staged.
+
+# Offered while the learner is in one of these states; see docs/lesson-authoring.md#adaptive-hints.
+adaptiveHints:
+  - id: created-not-switched
+    objective: on-branch
+    when:
+      - type: branch_exists
+        branch: feature/legacy
+      - type: current_branch
+        branch: main
+    hints:
+      - "`feature/legacy` exists, but HEAD is still on `main`."
+      - "`git checkout feature/legacy` (or `git switch feature/legacy`) moves onto it."
+      - Run `git checkout feature/legacy`.
+
+  - id: config-staged
+    objective: discard-config
+    when:
+      - type: file_staged
+        file: config.js
+    hints:
+      - The broken edit in `config.js` is staged, so `git checkout -- config.js` would copy the staged broken version right back.
+      - Unstage it first, then discard the working-tree edit.
+      - Run `git restore --staged config.js`, then `git checkout -- config.js`.

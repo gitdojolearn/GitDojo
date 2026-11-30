@@ -1,0 +1,160 @@
+# Lesson: Compare Branches Before Merging
+# Schema and authoring guide: docs/lesson-authoring.md
+id: compare-branches
+slug: compare-branches
+title: Compare Branches Before Merging
+type: interactive
+
+goal: Review what another branch changes with `git diff` before merging, remove an unwanted file, and then merge cleanly.
+
+description: |
+  Merging blind is how stray debug files end up on `main`. Before you merge, `git diff` can
+  compare two branches directly so you see every file and line the merge would bring in.
+
+  Compare `main` and `feature/search`. One file on `feature/search` — `debug.js` — does not
+  belong in the release. Remove `debug.js` on `feature/search`, verify the diff looks right,
+  and merge `feature/search` into `main`.
+
+difficulty: beginner
+
+concepts:
+  - diff
+  - merging
+  - branches
+
+commands:
+  - git diff main..feature/search
+  - git diff
+  - git rm
+  - git merge
+
+content:
+  - type: comparison
+    title: Comparing two branches with git diff
+    columns:
+      - title: All changed files
+        items:
+          - "`git diff main..feature/search` — full diff between the two branch tips"
+          - "`git diff main feature/search` — same thing, space-separated"
+          - "`git diff main...feature/search` — only what `feature/search` changed since it split"
+      - title: One path at a time
+        items:
+          - "`git diff main feature/search -- debug.js` — inspect just `debug.js`"
+          - "Use `--` to separate commit or branch names from file paths"
+
+  - type: example
+    title: Spotting an unwanted file before merging
+    command: git diff main feature/search -- debug.js
+    output: |
+      diff --git a/debug.js b/debug.js
+      new file mode 100644
+      --- /dev/null
+      +++ b/debug.js
+      @@ -0,0 +1 @@
+      +console.log("DEBUG");
+    explanation: >-
+      Inspecting `feature/search` before merging catches `debug.js` while it is still isolated on
+      the feature branch.
+
+  - type: callout
+    tone: note
+    body: >-
+      `git diff` is read-only. The objectives check the cleanup commit and the final merge on
+      `main` after you compare the branches.
+
+setup:
+  initializeGit: true
+  commits:
+    - message: Initial commit
+      files:
+        README.md: |
+          # Catalog
+        src/app.js: |
+          export function start() {}
+    - message: Add search helper
+      branch: feature/search
+      files:
+        src/search.js: |
+          export function search(query) {
+            return query.trim();
+          }
+        debug.js: |
+          console.log("DEBUG");
+    - message: Update README
+      files:
+        README.md: |
+          # Catalog
+
+          Searchable product list.
+
+objectives:
+  - id: remove-debug
+    description: On `feature/search`, remove `debug.js` and commit it as `Remove debug helper`.
+    validator:
+      type: commit_changes
+      branch: feature/search
+      message: Remove debug helper
+      files: [debug.js]
+
+  - id: merged
+    description: Merge `feature/search` into `main`.
+    validator:
+      type: branches_merged
+      branch: feature/search
+      into: main
+
+  - id: search-present
+    description: "`src/search.js` is on `main` with the search helper intact."
+    validator:
+      type: file_content
+      file: src/search.js
+      content: |
+        export function search(query) {
+          return query.trim();
+        }
+
+  - id: no-debug
+    description: "`debug.js` is not tracked on `main`."
+    validator:
+      type: file_not_tracked
+      file: debug.js
+
+hints:
+  remove-debug:
+    - Run `git diff main..feature/search` to see both `src/search.js` and `debug.js`.
+    - Switch to `feature/search`, remove `debug.js` with `git rm`, and commit.
+    - Run `git switch feature/search`, `git rm debug.js`, and `git commit -m "Remove debug helper"`.
+  merged:
+    - Check `git diff main..feature/search` again to confirm only `src/search.js` remains, then switch to `main` and merge.
+    - Run `git switch main`, then `git merge feature/search`.
+  search-present:
+    - Make sure `src/search.js` was not deleted along with `debug.js`.
+  no-debug:
+    - If `debug.js` is still on `main`, remove it on `feature/search` and merge cleanly.
+
+# Offered while the learner is in one of these states; see docs/lesson-authoring.md#adaptive-hints.
+adaptiveHints:
+  - id: merged-with-debug
+    objective: remove-debug
+    when:
+      - type: branches_merged
+        branch: feature/search
+        into: main
+    hints:
+      - "`feature/search` was merged into `main` while `debug.js` was still on it."
+      - Undo the merge on `main`, clean up `feature/search`, and merge again.
+      - Run `git reset --hard HEAD~1`, then `git switch feature/search`, `git rm debug.js`, and `git commit -m "Remove debug helper"`.
+
+  - id: cleaned-not-merged
+    objective: merged
+    when:
+      - type: current_branch
+        branch: feature/search
+      - type: commit_changes
+        branch: feature/search
+        message: Remove debug helper
+        files: [debug.js]
+    hints:
+      - "`debug.js` is gone from `feature/search`, and you are still on `feature/search`."
+      - Switch back to `main` and merge `feature/search` into it.
+      - Run `git switch main`, then `git merge feature/search`.
