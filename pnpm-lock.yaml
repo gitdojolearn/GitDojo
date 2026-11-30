@@ -30,8 +30,8 @@ importers:
   apps/web:
     dependencies:
       '@asgardeo/nextjs':
-        specifier: 0.3.36
-        version: 0.3.36(next@16.4.6(@playwright/test@1.64.1)(@types/node@26.6.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        specifier: 1.0.2
+        version: 1.0.2(next@16.4.6(@playwright/test@1.64.1)(@types/node@26.6.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@fontsource-variable/inter':
         specifier: 5.3.0
         version: 5.3.0
@@ -560,26 +560,26 @@ packages:
     resolution: {integrity: sha512-A6f1nKy99I6tyoK82U6kBHvQQZmdHmTmPzJYPY/0eaOW0r8/qPmEOwjGHs+hL/vCgOwQTupu4LT1XtXNUuDruA==}
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
 
-  '@asgardeo/browser@0.7.17':
-    resolution: {integrity: sha512-yOzTqg1kLIoNRQXtkDQN58ECtIuUGMzN0lTzEOGUbRZ0treK1Cw4WowYK05PPC67PLxS1a30ZsQnrJTGlS2vow==}
+  '@asgardeo/browser@1.0.1':
+    resolution: {integrity: sha512-4Ty4m0J4s/K1cMw0gKn+21VXW1etU2tWTa6D5oadWGB4fO4URIzgqAjpLX4k8arsF9L3lhLplJlUU+yXD59WTQ==}
 
-  '@asgardeo/i18n@0.4.10':
-    resolution: {integrity: sha512-SH+ZK8pncFA23WxGc4RWMimqQbkRWalsVsGI86OLpKHlWp4rayPvTlQ39tJPHzAhQNMknMvGmILJqTE1RXq5yw==}
+  '@asgardeo/i18n@1.0.1':
+    resolution: {integrity: sha512-qpZo7y9q2wct3R9mtIkAXVozUKUveyaux1pzx/a/G93FF6Oj1XMbdgNec10rfsZII3fvnLte2dt3YCOPeD90Rw==}
 
-  '@asgardeo/javascript@0.23.6':
-    resolution: {integrity: sha512-y1x6n8iXEHoWOWnDkMMJZyUdIqc1G+QFgQG8Cqnny+Zbli3+gz2f3iKsTYXhZtoG8s2uQ/waIOOPgGhjWDxCRQ==}
+  '@asgardeo/javascript@1.0.1':
+    resolution: {integrity: sha512-UrJS/rsw/7l+cTH1luf70c7qboaLLmL4Exq6EAaWUYv6LhypWPUdUal0BlYFbu6W+V55vw25SIpNGBLQ/YpieA==}
 
-  '@asgardeo/nextjs@0.3.36':
-    resolution: {integrity: sha512-WQr1x4Vf0tSDW5ia/DRjaWyIsRPd9rppB3YQpRF1Jm3BU7Zuz7UafvZ+g0X/XGSkl1Tc6XtP9F0GUsC7WjSz3A==}
+  '@asgardeo/nextjs@1.0.2':
+    resolution: {integrity: sha512-fn/BEW4KfoSPROtaf93eEeEJpxrMNiSeS4pChjawlSZ4YiabcswpSB72SAM7DeRjGD0UoblQDei4FZgrhth41Q==}
     peerDependencies:
       next: '>=15.3.8'
       react: '>=16.8.0'
 
-  '@asgardeo/node@0.0.88':
-    resolution: {integrity: sha512-QKOAU22WIrFJxyK4+jWCnf4DSuXUUSPtacAnI9Wy/gjFCtILhJ3ijFqeEuvzRQ0zWy/Ge7XJj4Nn5UvpZSha0w==}
+  '@asgardeo/node@1.0.1':
+    resolution: {integrity: sha512-QegRR0pcnp2ZvLBZkWXigs0vFt6ybpLA/8DfpHSh4GjK5tvlQ+89d0u0fNFhhAzeNygv9T9HyziVJ/h+brXCFg==}
 
-  '@asgardeo/react@0.25.14':
-    resolution: {integrity: sha512-cEcZXLx60kK7vY6F5hLuLg/EkMfXxMchCZzvH7chUw3davdtyeGt8H3MGxehY77sadvxLyl2ou/n8ZMs6MkSTA==}
+  '@asgardeo/react@1.0.2':
+    resolution: {integrity: sha512-9o34PR7XOl/lmdQCmvKOBFOhS/FYCasgs3ODVlMtP8xupwIvyLN2Enl58MhZQeAU0Ab5CYWY+M9QwmwqRMZ+bQ==}
     peerDependencies:
       '@types/react': '>=16.8.0'
       react: '>=16.8.0'
@@ -644,6 +644,10 @@ packages:
     resolution: {integrity: sha512-CjXrNHTnvqBVqHgdBysY3vk2T8tpJHb5/RMeHJBTyVa9xgugCB0CJTx/3oO8RV2QRQP391RWpB7D6hLjm8V9uA==}
     engines: {node: '>=6.0.0'}
     hasBin: true
+
+  '@babel/runtime@7.29.15':
+    resolution: {integrity: sha512-304gsbbGVmQc+cNGHzwHBlqepYdWLKj3VXCQBGt/EGcV7PUPfKI7kAUNW1FZEOCwlQiLvQjg1JEaAlRQ616h+Q==}
+    engines: {node: '>=6.9.0'}
 
   '@babel/runtime@7.29.7':
     resolution: {integrity: sha512-Nq8OhGWiZIZGV6hLHoyAKLLcJihP/xFeBMGJoUrxTX2psI8dCifzLhZISFb+VWS3wFMRDmCGw5R+dOySCqPLhw==}
@@ -2529,8 +2533,9 @@ packages:
     engines: {node: '>=0.8'}
     hasBin: true
 
-  create-ecdh@4.0.4:
-    resolution: {integrity: sha512-mf+TCx8wWc9VpuxfP2ht0iSISLZnt0JgWlrOKZiNqyUZWnjIaCIVNQArMHnCZKfEYRg6IM7A+NeJoN8gf/Ws0A==}
+  create-ecdh@4.0.5:
+    resolution: {integrity: sha512-pZhCMTQKw9Stf8FZAFPYJIyUVmM+YIwxNmdrynOaD3h19YbH8GsFMkedPTfpHv6McKXFScfs0pdsfcgPVzO50A==}
+    engines: {node: '>= 0.4'}
 
   create-hash@1.2.0:
     resolution: {integrity: sha512-z00bCGNHDG8mHAkP7CtT1qVu+bFQUPjYq/4Iv3C3kWjTFV10zIjfSoeqXo9Asws8gwSHDGj/hl2u4OGIjapeCg==}
@@ -2561,6 +2566,9 @@ packages:
 
   csstype@3.2.3:
     resolution: {integrity: sha512-z1HGKcYy2xA8AGQfwrn0PAy+PB7X/GSj3UVJW9qKyn43xWa+gl5nXmU4qqLMRzWVLFC8KusUX8T/0kCiOYpAIQ==}
+
+  csstype@3.2.4:
+    resolution: {integrity: sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ==}
 
   d3-color@3.1.0:
     resolution: {integrity: sha512-zg/chbXyeBtMQ1LbD/WSoW2DpC3I0mpmPdW+ynRTj/x2DAWYrIY7qeZIHidozwV24m4iavr15lNwIwLxRmOxhA==}
@@ -3096,6 +3104,10 @@ packages:
 
   is-core-module@2.17.0:
     resolution: {integrity: sha512-J/vG0zBCbIKOQFfufSwyXdMrsohyJIUNkrnmo6WZGzoM7tr/lsbfW5b2BvisL6zsyMzK9UxV9L6c7AoFbyXHOA==}
+    engines: {node: '>= 0.4'}
+
+  is-core-module@2.18.0:
+    resolution: {integrity: sha512-qyax9fgaKOEC4qK8WZn7Q4IcoZC9RC1O1fFxRcRTq/oMMkWT/uXpqpXa12kzWR409zAt1drYN9N9BO26UmBCmw==}
     engines: {node: '>= 0.4'}
 
   is-data-view@1.0.2:
@@ -3659,8 +3671,8 @@ packages:
     resolution: {integrity: sha512-GQ2EWRpQV8/o+Aw8YqtfZZPfNRWZYkbidE9k5rpl/hC3vtHHBfGm2Ifi6qWV+coDGkrUKZAxE3Lot5kcsRlh+g==}
     engines: {node: '>=6'}
 
-  parse-asn1@5.1.9:
-    resolution: {integrity: sha512-fIYNuZ/HastSb80baGOuPRo1O9cf4baWw5WsAp7dBuUzeTD/BoaG8sVTdlPFksBE2lF21dN+A1AnrpIjSWqHHg==}
+  parse-asn1@5.1.10:
+    resolution: {integrity: sha512-gBlTKLbYnAJN9WjmawVOMfaGvVoy4lX0LH18t7ccwtEG9RgAa4ETf2eu3d2J4e/5SoCjCms0A0UF4tTw/Eyn6Q==}
     engines: {node: '>= 0.10'}
 
   parse-json@5.2.0:
@@ -3856,10 +3868,10 @@ packages:
   randomfill@1.0.4:
     resolution: {integrity: sha512-87lcbR8+MhcWcUiQ+9e+Rwx8MyR2P7qnt15ynUlbm3TU/fjbgz4GsvfSUDTemtCCtVCqb4ZcEFlyPNTh9bBTLw==}
 
-  react-dom@19.2.4:
-    resolution: {integrity: sha512-AXJdLo8kgMbimY95O2aKQqsz2iWi9jMgKJhRBAxECE4IFxfcazB2LmzloIoibJI3C12IlY20+KFaLv+71bUJeQ==}
+  react-dom@19.2.9:
+    resolution: {integrity: sha512-YceU74W21fXEHszKBLj16MY0CmvpFKOs60iVrIyW/cCgOPsZJNaB6GVJEtIUqt6AG6EjzKLui5lPRrxAeS328Q==}
     peerDependencies:
-      react: ^19.2.4
+      react: ^19.2.9
 
   react-dom@19.3.1:
     resolution: {integrity: sha512-Y0bARz53lhEC1NMCASs0/j+faB/zqt3R8hpvg1e8+61ZVJ4UL0UdC4cBbXfZMcIuhrfgeILTLe+ZeBCavQPtKQ==}
@@ -3943,8 +3955,8 @@ packages:
     resolution: {integrity: sha512-pb/MYmXstAkysRFx8piNI1tGFNQIFA3vkE3Gq4EuA1dF6gHp/+vgZqsCGJapvy8N3Q+4o7FwvquPJcnZ7RYy4g==}
     engines: {node: '>=4'}
 
-  resolve@1.22.12:
-    resolution: {integrity: sha512-TyeJ1zif53BPfHootBGwPRYT1RUt6oGWsaQr8UyZW/eAm9bKoijtvruSDEmZHm92CwS9nj7/fWttqPCgzep8CA==}
+  resolve@1.22.14:
+    resolution: {integrity: sha512-1ZjYvR9sbkiwC5+9QHetqW5HmA2pHRMaoupD01t2HlYnV/vydC2zPwLixhsMieSWVZt0JJRg5LVIk0Ow1D/TrA==}
     engines: {node: '>= 0.4'}
     hasBin: true
 
@@ -4131,8 +4143,8 @@ packages:
   string_decoder@1.1.1:
     resolution: {integrity: sha512-n/ShnvDi6FHbbVfviro+WojiFzv+s8MPMHBczVePfUpDJLwoLT0ht1l4YwBCbi8pJAveEEdnkHyPyTP/mzRfwg==}
 
-  string_decoder@1.3.0:
-    resolution: {integrity: sha512-hkRX8U1WjJFd8LsDJ2yQ/wWWxaopEsABU1XfkM8A+j0+85JAGppt16cr1Whg6KIbb4okU6Mql6BOj+uup/wKeA==}
+  string_decoder@1.4.0:
+    resolution: {integrity: sha512-r8azg21Y67ckRmeG0hHol5CeDXMs4ZFkFT6eXMO39hX7khvJcopBcYTCeWZ0rQXkMoPh8lVdbjmsOMGL8krxRQ==}
 
   strip-ansi@6.0.1:
     resolution: {integrity: sha512-Y38VPSHcqkFrCpFnQ9vuSXmquuv5oXOKpGeT6aGrr3o3Gc9AlVa6JBfUSOCnbxGGZF+/0ooI7KrPuUSztUdU5A==}
@@ -4174,8 +4186,8 @@ packages:
     resolution: {integrity: sha512-qsjeeq5YjBZ5eMdFuUa4ZosMLxgr5RZ+F+Y1OrDhuOCEInRMA3x74XdBtggJcj9kOeInz0WE+LgCPDkZFlBYJw==}
     engines: {node: '>=12.0.0'}
 
-  tabbable@6.5.0:
-    resolution: {integrity: sha512-wieBHXygIm7OyQOu5hQlkk62/WyCFYGlWg7L6/ZCUZwx0o398Zkn4pVmMyfYhfMG8kGrj/Krt8eIk6UKC6VzwA==}
+  tabbable@6.5.2:
+    resolution: {integrity: sha512-XgdnB1nGU6KU4VgMnZPaZCx7M1hBrLyEiZYau2G2gq9UT0d7d4FUBlNX7vvPlm/B1vk1PjrzJBx9Lbv4fsqS9g==}
 
   tailwind-merge@3.7.1:
     resolution: {integrity: sha512-v7y4BV4FUlO8exj/4M5UXKeoowDiuugVUg3tkMNIyOUCOHy5xp8+5aWQeXCtZ2491sUV1YPsVeM9EveZ6/xuZQ==}
@@ -4574,9 +4586,9 @@ snapshots:
       is-potential-custom-element-name: 1.0.1
       lru-cache: 11.5.3
 
-  '@asgardeo/browser@0.7.17':
+  '@asgardeo/browser@1.0.1':
     dependencies:
-      '@asgardeo/javascript': 0.23.6
+      '@asgardeo/javascript': 1.0.1
       base64url: 3.0.1
       buffer: 6.0.3
       core-js: 3.42.0
@@ -4588,20 +4600,20 @@ snapshots:
       stream-browserify: 3.0.0
       tslib: 2.8.1
 
-  '@asgardeo/i18n@0.4.10':
+  '@asgardeo/i18n@1.0.1':
     dependencies:
       tslib: 2.8.1
 
-  '@asgardeo/javascript@0.23.6':
+  '@asgardeo/javascript@1.0.1':
     dependencies:
-      '@asgardeo/i18n': 0.4.10
+      '@asgardeo/i18n': 1.0.1
       jose: 5.10.0
       tslib: 2.8.1
 
-  '@asgardeo/nextjs@0.3.36(next@16.4.6(@playwright/test@1.64.1)(@types/node@26.6.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
+  '@asgardeo/nextjs@1.0.2(next@16.4.6(@playwright/test@1.64.1)(@types/node@26.6.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@asgardeo/node': 0.0.88
-      '@asgardeo/react': 0.25.14(@types/react@19.2.14)(react@19.3.1)
+      '@asgardeo/node': 1.0.1
+      '@asgardeo/react': 1.0.2(@types/react@19.2.14)(react@19.3.1)
       '@types/react': 19.2.14
       jose: 5.10.0
       next: 16.4.6(@playwright/test@1.64.1)(@types/node@26.6.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -4611,9 +4623,9 @@ snapshots:
       - encoding
       - supports-color
 
-  '@asgardeo/node@0.0.88':
+  '@asgardeo/node@1.0.1':
     dependencies:
-      '@asgardeo/javascript': 0.23.6
+      '@asgardeo/javascript': 1.0.1
       base64url: 3.0.1
       cross-fetch: 4.1.0
       fast-sha256: 1.3.0
@@ -4625,17 +4637,17 @@ snapshots:
     transitivePeerDependencies:
       - encoding
 
-  '@asgardeo/react@0.25.14(@types/react@19.2.14)(react@19.3.1)':
+  '@asgardeo/react@1.0.2(@types/react@19.2.14)(react@19.3.1)':
     dependencies:
-      '@asgardeo/browser': 0.7.17
-      '@asgardeo/i18n': 0.4.10
+      '@asgardeo/browser': 1.0.1
+      '@asgardeo/i18n': 1.0.1
       '@emotion/css': 11.13.5
-      '@floating-ui/react': 0.27.12(react-dom@19.2.4(react@19.3.1))(react@19.3.1)
+      '@floating-ui/react': 0.27.12(react-dom@19.2.9(react@19.3.1))(react@19.3.1)
       '@types/react': 19.2.14
       '@types/react-dom': 19.2.3(@types/react@19.2.14)
       dompurify: 3.5.0
       react: 19.3.1
-      react-dom: 19.2.4(react@19.3.1)
+      react-dom: 19.2.9(react@19.3.1)
       tslib: 2.8.1
     transitivePeerDependencies:
       - supports-color
@@ -4722,6 +4734,8 @@ snapshots:
     dependencies:
       '@babel/types': 7.29.8
 
+  '@babel/runtime@7.29.15': {}
+
   '@babel/runtime@7.29.7': {}
 
   '@babel/template@7.29.7':
@@ -4799,7 +4813,7 @@ snapshots:
   '@emotion/babel-plugin@11.13.5':
     dependencies:
       '@babel/helper-module-imports': 7.29.7
-      '@babel/runtime': 7.29.7
+      '@babel/runtime': 7.29.15
       '@emotion/hash': 0.9.2
       '@emotion/memoize': 0.9.0
       '@emotion/serialize': 1.3.3
@@ -4840,7 +4854,7 @@ snapshots:
       '@emotion/memoize': 0.9.0
       '@emotion/unitless': 0.10.0
       '@emotion/utils': 1.4.2
-      csstype: 3.2.3
+      csstype: 3.2.4
 
   '@emotion/sheet@1.4.0': {}
 
@@ -4916,11 +4930,11 @@ snapshots:
       '@floating-ui/core': 1.8.0
       '@floating-ui/utils': 0.2.12
 
-  '@floating-ui/react-dom@2.1.9(react-dom@19.2.4(react@19.3.1))(react@19.3.1)':
+  '@floating-ui/react-dom@2.1.9(react-dom@19.2.9(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@floating-ui/dom': 1.8.0
       react: 19.3.1
-      react-dom: 19.2.4(react@19.3.1)
+      react-dom: 19.2.9(react@19.3.1)
 
   '@floating-ui/react-dom@2.1.9(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
@@ -4928,13 +4942,13 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@floating-ui/react@0.27.12(react-dom@19.2.4(react@19.3.1))(react@19.3.1)':
+  '@floating-ui/react@0.27.12(react-dom@19.2.9(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@floating-ui/react-dom': 2.1.9(react-dom@19.2.4(react@19.3.1))(react@19.3.1)
+      '@floating-ui/react-dom': 2.1.9(react-dom@19.2.9(react@19.3.1))(react@19.3.1)
       '@floating-ui/utils': 0.2.12
       react: 19.3.1
-      react-dom: 19.2.4(react@19.3.1)
-      tabbable: 6.5.0
+      react-dom: 19.2.9(react@19.3.1)
+      tabbable: 6.5.2
 
   '@floating-ui/utils@0.2.12': {}
 
@@ -6162,7 +6176,7 @@ snapshots:
 
   '@types/react@19.2.14':
     dependencies:
-      csstype: 3.2.3
+      csstype: 3.2.4
 
   '@types/react@19.3.0':
     dependencies:
@@ -6419,9 +6433,9 @@ snapshots:
 
   babel-plugin-macros@3.1.0:
     dependencies:
-      '@babel/runtime': 7.29.7
+      '@babel/runtime': 7.29.15
       cosmiconfig: 7.1.0
-      resolve: 1.22.12
+      resolve: 1.22.14
 
   balanced-match@1.0.2: {}
 
@@ -6495,7 +6509,7 @@ snapshots:
       create-hmac: 1.1.7
       elliptic: 6.6.1
       inherits: 2.0.4
-      parse-asn1: 5.1.9
+      parse-asn1: 5.1.10
       readable-stream: 2.3.8
       safe-buffer: 5.2.1
 
@@ -6606,7 +6620,7 @@ snapshots:
 
   crc-32@1.2.2: {}
 
-  create-ecdh@4.0.4:
+  create-ecdh@4.0.5:
     dependencies:
       bn.js: 4.12.5
       elliptic: 6.6.1
@@ -6644,7 +6658,7 @@ snapshots:
     dependencies:
       browserify-cipher: 1.0.1
       browserify-sign: 4.2.6
-      create-ecdh: 4.0.4
+      create-ecdh: 4.0.5
       create-hash: 1.2.0
       create-hmac: 1.1.7
       diffie-hellman: 5.0.3
@@ -6668,6 +6682,8 @@ snapshots:
   css.escape@1.5.1: {}
 
   csstype@3.2.3: {}
+
+  csstype@3.2.4: {}
 
   d3-color@3.1.0: {}
 
@@ -6791,6 +6807,10 @@ snapshots:
     optionalDependencies:
       '@types/trusted-types': 2.0.7
     optional: true
+
+  dompurify@3.5.0:
+    optionalDependencies:
+      '@types/trusted-types': 2.0.7
 
   dompurify@3.5.0:
     optionalDependencies:
@@ -7329,6 +7349,10 @@ snapshots:
     dependencies:
       hasown: 2.0.4
 
+  is-core-module@2.18.0:
+    dependencies:
+      hasown: 2.0.4
+
   is-data-view@1.0.2:
     dependencies:
       call-bound: 1.0.4
@@ -7855,7 +7879,7 @@ snapshots:
     dependencies:
       callsites: 3.1.0
 
-  parse-asn1@5.1.9:
+  parse-asn1@5.1.10:
     dependencies:
       asn1.js: 4.10.1
       browserify-aes: 1.2.0
@@ -7961,7 +7985,7 @@ snapshots:
       bn.js: 4.12.5
       browserify-rsa: 4.1.1
       create-hash: 1.2.0
-      parse-asn1: 5.1.9
+      parse-asn1: 5.1.10
       randombytes: 2.1.0
       safe-buffer: 5.2.1
 
@@ -8052,7 +8076,7 @@ snapshots:
       randombytes: 2.1.0
       safe-buffer: 5.2.1
 
-  react-dom@19.2.4(react@19.3.1):
+  react-dom@19.2.9(react@19.3.1):
     dependencies:
       react: 19.3.1
       scheduler: 0.27.0
@@ -8108,7 +8132,7 @@ snapshots:
   readable-stream@3.6.2:
     dependencies:
       inherits: 2.0.4
-      string_decoder: 1.3.0
+      string_decoder: 1.4.0
       util-deprecate: 1.0.2
 
   redent@3.0.0:
@@ -8147,10 +8171,10 @@ snapshots:
 
   resolve-from@4.0.0: {}
 
-  resolve@1.22.12:
+  resolve@1.22.14:
     dependencies:
       es-errors: 1.3.0
-      is-core-module: 2.17.0
+      is-core-module: 2.18.0
       path-parse: 1.0.7
       supports-preserve-symlinks-flag: 1.0.0
 
@@ -8426,7 +8450,7 @@ snapshots:
     dependencies:
       safe-buffer: 5.1.2
 
-  string_decoder@1.3.0:
+  string_decoder@1.4.0:
     dependencies:
       safe-buffer: 5.2.1
 
@@ -8456,7 +8480,7 @@ snapshots:
   svg-pathdata@6.0.3:
     optional: true
 
-  tabbable@6.5.0: {}
+  tabbable@6.5.2: {}
 
   tailwind-merge@3.7.1: {}
 
