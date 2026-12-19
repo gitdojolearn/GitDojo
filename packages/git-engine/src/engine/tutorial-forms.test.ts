@@ -17,12 +17,14 @@ async function commit(
   message: string,
   files: Record<string, string>,
   timestamp?: number,
+  author?: { name: string; email: string },
 ) {
   await write(ws, files);
   await ws.git.add(Object.keys(files));
   const result = await ws.git.commit({
     message,
     ...(timestamp === undefined ? {} : { timestamp }),
+    ...(author === undefined ? {} : { author }),
   });
   expect(result.ok, result.output).toBe(true);
   return result.data?.oid ?? "";
@@ -331,6 +333,113 @@ describe("git log --graph, -n, --stat and -p", () => {
       ["| *"],
       ["*"],
     ]);
+  });
+});
+
+describe("git log history filters", () => {
+  const fixedNow = Date.UTC(2025, 0, 10) / 1000;
+
+  it("filters paths and follows a file through an exact git mv rename", async () => {
+    const ws = await createTestWorkspace();
+    await ws.git.init();
+    await commit(ws, "Initial source", { "src/old.js": "one\n" }, fixedNow - 259_200);
+    await commit(ws, "Unrelated docs", { "README.md": "docs\n" }, fixedNow - 172_800);
+    await commit(ws, "Fix source bug", { "src/old.js": "one\ntwo\n" }, fixedNow - 86_400);
+    expect((await ws.git.mv(["src/old.js", "src/new.js"])).ok).toBe(true);
+    const renamed = await ws.git.commit({ message: "Rename source", timestamp: fixedNow - 3_600 });
+    expect(renamed.ok, renamed.output).toBe(true);
+    await commit(ws, "Update renamed source", { "src/new.js": "one\ntwo\nthree\n" }, fixedNow);
+
+    const pathHistory = await ws.git.log({
+      oneline: true,
+      stat: true,
+      paths: ["src/new.js"],
+    });
+    expect(pathHistory.data?.commits.map((commit) => commit.message)).toEqual([
+      "Update renamed source",
+      "Rename source",
+    ]);
+    expect(pathHistory.output).toContain("src/new.js");
+    expect(pathHistory.output).not.toContain("README.md");
+
+    const followed = await ws.git.log({ oneline: true, follow: true, paths: ["src/new.js"] });
+    expect(followed.data?.commits.map((commit) => commit.message)).toEqual([
+      "Update renamed source",
+      "Rename source",
+      "Fix source bug",
+      "Initial source",
+    ]);
+  });
+
+  it("filters authors and full messages with regular expressions and case-insensitive matching", async () => {
+    const ws = await createTestWorkspace();
+    await ws.git.init();
+    await commit(ws, "Fix: critical BUG in parser", { "app.txt": "one\n" }, fixedNow - 60, {
+      name: "Ada Lovelace",
+      email: "ada@example.test",
+    });
+    await commit(ws, "Add a feature", { "app.txt": "one\ntwo\n" }, fixedNow, {
+      name: "Grace Hopper",
+      email: "grace@example.test",
+    });
+    const result = await ws.git.log({
+      oneline: true,
+      author: "^ada",
+      grep: "critical bug",
+      ignoreCase: true,
+    });
+    expect(result.data?.commits.map((commit) => commit.message)).toEqual([
+      "Fix: critical BUG in parser",
+    ]);
+
+    expect((await ws.git.log({ grep: "[" })).output).toBe(
+      "fatal: invalid regular expression in --author or --grep",
+    );
+  });
+
+  it("filters by absolute and relative dates using the injected clock", async () => {
+    const ws = await createTestWorkspace();
+    await ws.git.init();
+    await commit(ws, "Older", { "a.txt": "old\n" }, fixedNow - 259_200);
+    await commit(ws, "Recent", { "a.txt": "old\nnew\n" }, fixedNow - 86_400);
+    const clock = () => fixedNow * 1000;
+
+    expect(
+      (await ws.git.log({ since: "2 days ago", clock })).data?.commits.map(
+        (commit) => commit.message,
+      ),
+    ).toEqual(["Recent"]);
+    expect(
+      (await ws.git.log({ until: "2025-01-08", clock })).data?.commits.map(
+        (commit) => commit.message,
+      ),
+    ).toEqual(["Older"]);
+    expect((await ws.git.log({ since: "not a date", clock })).error?.message).toContain(
+      "not a valid date",
+    );
+  });
+
+  it("uses two-dot and three-dot revision ranges and combines filters with count and patch", async () => {
+    const ws = await createTestWorkspace();
+    await ws.git.init();
+    const base = await commit(ws, "Base", { "base.txt": "base\n" }, fixedNow - 300);
+    await ws.git.createAndSwitchBranch("feature", base);
+    await commit(ws, "Feature change", { "feature.txt": "feature\n" }, fixedNow - 100);
+    await ws.git.switchBranch("main");
+    await commit(ws, "Main change", { "main.txt": "main\n" }, fixedNow - 50);
+
+    const twoDot = await ws.git.log({ revision: "main..feature", oneline: true });
+    expect(twoDot.data?.commits.map((commit) => commit.message)).toEqual(["Feature change"]);
+    const threeDot = await ws.git.log({
+      revision: "main...feature",
+      oneline: true,
+      maxCount: 1,
+      patch: true,
+      paths: ["feature.txt"],
+    });
+    expect(threeDot.data?.commits).toHaveLength(1);
+    expect(threeDot.output).toContain("Feature change");
+    expect(threeDot.output).toContain("feature.txt");
   });
 });
 

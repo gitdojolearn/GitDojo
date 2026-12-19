@@ -383,6 +383,24 @@ describe("command router", () => {
       });
     });
 
+    it("routes git log's path, message, and revision-range filters", async () => {
+      await firstCommit();
+      await files.writeFile(WORKSPACE, "README.md", "# Changed\n");
+      await runCommandLine('git commit -am "Bug: update README"', context);
+      expect(
+        (await runCommandLine("git log --grep=bug -i --oneline -- README.md", context)).output,
+      ).toMatch(/Bug: update README$/);
+      expect((await runCommandLine("git log HEAD~1..HEAD --oneline", context)).output).toMatch(
+        /Bug: update README$/,
+      );
+      expect(
+        (await runCommandLine("git log --follow README.md -1 --oneline", context)).output,
+      ).toMatch(/Bug: update README$/);
+      expect((await runCommandLine("git log -- README.md other.txt", context)).output).toContain(
+        "Initial commit",
+      );
+    });
+
     it("compares commits with git diff, before or after --", async () => {
       await firstCommit();
       await files.writeFile(WORKSPACE, "README.md", "# Changed\n");

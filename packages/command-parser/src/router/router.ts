@@ -80,7 +80,14 @@ const gitHandlers: Record<SupportedGitCommand, GitHandler> = {
     });
   },
   log: (parsed, { git }) => {
-    const [revision] = parsed.args;
+    const split = parsed.pathsFrom ?? parsed.args.length;
+    const revisionArgs = parsed.args.slice(0, split);
+    const [revision] =
+      parsed.flags.follow === true && parsed.pathsFrom === undefined ? [] : revisionArgs;
+    const paths =
+      parsed.flags.follow === true && parsed.pathsFrom === undefined
+        ? revisionArgs
+        : parsed.args.slice(split);
     const count = parsed.flags.n;
     if (typeof count === "string" && !/^\d+$/.test(count)) {
       return invalidArgument(`fatal: '${count}': not an integer`);
@@ -93,6 +100,13 @@ const gitHandlers: Record<SupportedGitCommand, GitHandler> = {
       patch: parsed.flags.p === true,
       ...(typeof count === "string" ? { maxCount: Number(count) } : {}),
       ...(revision === undefined ? {} : { revision }),
+      ...(paths.length > 0 ? { paths } : {}),
+      ...(parsed.flags.follow === true ? { follow: true } : {}),
+      ...(typeof parsed.flags.author === "string" ? { author: parsed.flags.author } : {}),
+      ...(typeof parsed.flags.grep === "string" ? { grep: parsed.flags.grep } : {}),
+      ...(parsed.flags.i === true ? { ignoreCase: true } : {}),
+      ...(typeof parsed.flags.since === "string" ? { since: parsed.flags.since } : {}),
+      ...(typeof parsed.flags.until === "string" ? { until: parsed.flags.until } : {}),
     });
   },
   show: (parsed, { git }) => git.show(parsed.args[0]),

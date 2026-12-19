@@ -38,6 +38,35 @@ describe("parseCommand", () => {
       expect(parsed("git log -p --stat").flags).toEqual({ p: true, stat: true });
     });
 
+    it("parses log filters, aliases, ranges and multiple pathspecs", () => {
+      expect(
+        parsed('git log --follow --author="Ada" --grep=bug -i --since="2 days ago"'),
+      ).toMatchObject({
+        flags: {
+          follow: true,
+          author: "Ada",
+          grep: "bug",
+          i: true,
+          since: "2 days ago",
+        },
+      });
+      expect(
+        parsed("git log --after=2025-01-01 --before=2025-02-01 main..feature -- src/a.txt"),
+      ).toMatchObject({
+        flags: { since: "2025-01-01", until: "2025-02-01" },
+        args: ["main..feature", "src/a.txt"],
+        pathsFrom: 1,
+      });
+      expect(parsed("git log -- src/a.txt docs")).toMatchObject({
+        args: ["src/a.txt", "docs"],
+        pathsFrom: 0,
+      });
+      expect(parsed("git log --follow src/old.txt")).toMatchObject({
+        flags: { follow: true },
+        args: ["src/old.txt"],
+      });
+    });
+
     it("turns -h, --help and git help <command> into a help request", () => {
       for (const raw of ["git commit -h", "git commit --help", "git help commit"]) {
         expect(parsed(raw)).toMatchObject({ command: "commit", help: true, args: [], flags: {} });
