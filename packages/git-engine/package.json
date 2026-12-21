@@ -16,7 +16,7 @@
     "@gitdojo/shared-types": "workspace:*",
     "@isomorphic-git/lightning-fs": "4.10.5",
     "buffer": "6.0.3",
-    "isomorphic-git": "1.45.7"
+    "isomorphic-git": "1.45.14"
   },
   "devDependencies": {
     "@gitdojo/config": "workspace:*",
