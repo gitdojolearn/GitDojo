@@ -31,6 +31,8 @@ export interface GitCommandSpec {
   acceptsArguments: boolean;
   /** Upper bound on positional arguments; unlimited when omitted. */
   maxArguments?: number;
+  /** Apply `maxArguments` before `--`, when path arguments after it are accepted. */
+  maxArgumentsBeforePaths?: boolean;
   /** `-<n>` is short for this flag with the value `n`, as `git log -3` is `git log -n 3`. */
   countFlag?: string;
 }

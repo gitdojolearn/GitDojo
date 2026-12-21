@@ -103,3 +103,31 @@ export function drawCommitLines(rows: GraphRows, lines: readonly string[]): stri
   // A one-line commit (`--oneline`) leaves the fork and joins on rows of their own.
   return [...drawn, ...rows.after.slice(Math.max(0, lines.length - 1))];
 }
+
+/** Reconnects filtered commits to their nearest visible ancestors for graph layout. */
+export function connectFilteredGraph<T extends GraphCommit>(
+  commits: readonly T[],
+  history: readonly GraphCommit[],
+): T[] {
+  const historyByOid = new Map(history.map((commit) => [commit.oid, commit]));
+  const visibleOids = new Set(commits.map((commit) => commit.oid));
+
+  function findVisibleAncestors(oid: string, visited: Set<string>): string[] {
+    if (visibleOids.has(oid)) return [oid];
+    if (visited.has(oid)) return [];
+
+    visited.add(oid);
+
+    const hiddenCommit = historyByOid.get(oid);
+    if (hiddenCommit === undefined) return [];
+
+    return hiddenCommit.parents.flatMap((parent) => findVisibleAncestors(parent, visited));
+  }
+
+  return commits.map((commit) => ({
+    ...commit,
+    parents: [
+      ...new Set(commit.parents.flatMap((parent) => findVisibleAncestors(parent, new Set()))),
+    ],
+  }));
+}

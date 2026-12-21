@@ -39,9 +39,9 @@ export const GIT_COMMAND_SPECS = {
   },
   log: {
     name: "log",
-    summary: "Show commit history (of HEAD, a branch, or --all; --graph draws branches)",
+    summary: "Show and filter commit history (by file, author, message or date)",
     usage:
-      "git log [--oneline] [--graph] [--all] [-n <number> | -<number>] [--stat | -p] [<branch>]",
+      "git log [--oneline] [--graph] [--all] [-n <number> | -<number>] [--stat | -p] [--follow] [--author=<pattern>] [--grep=<pattern>] [-i] [--since=<date>] [--until=<date>] [<branch> | <a>..<b> | <a>...<b>] [-- <path>...]",
     flags: [
       { name: "oneline", takesValue: false },
       { name: "all", takesValue: false },
@@ -49,9 +49,16 @@ export const GIT_COMMAND_SPECS = {
       { name: "n", aliases: ["max-count"], takesValue: true },
       { name: "stat", takesValue: false },
       { name: "p", aliases: ["patch", "u"], takesValue: false },
+      { name: "follow", takesValue: false },
+      { name: "author", takesValue: true },
+      { name: "grep", takesValue: true },
+      { name: "i", takesValue: false },
+      { name: "since", aliases: ["after"], takesValue: true },
+      { name: "until", aliases: ["before"], takesValue: true },
     ],
     acceptsArguments: true,
     maxArguments: 1,
+    maxArgumentsBeforePaths: true,
     countFlag: "n",
   },
   show: {

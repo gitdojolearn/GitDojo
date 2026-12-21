@@ -5,7 +5,7 @@ import { failure, gitError, notARepository, success } from "../engine/errors";
 import { type GitDiffOptions, type GitDiffResult, type GitFileDiff } from "../engine/git-engine";
 import { matchesAny, parsePathspecs } from "../engine/pathspec";
 import { isRepository, resolveRefOrNull } from "../engine/repository";
-import { resolveRevision, unknownRevisionMessage } from "../engine/revisions";
+import { parseRevisionRange, resolveRevision, unknownRevisionMessage } from "../engine/revisions";
 import { readStatusEntries } from "../engine/status-matrix";
 import {
   hashText,
@@ -76,23 +76,21 @@ async function readComparison(ctx: GitContext, options: GitDiffOptions): Promise
   let index = 0;
   for (; index < words.length; index += 1) {
     const word = words[index] ?? "";
-    const dots = word.includes("...") ? "..." : word.includes("..") ? ".." : null;
-    if (dots !== null) {
-      const sides = word.split(dots);
-      if (commits.length > 0 || sides.length !== 2) {
+    const range = parseRevisionRange(word);
+    if (range !== null) {
+      if (commits.length > 0) {
         return refuse(
           "INVALID_ARGUMENT",
           `fatal: GitDojo compares at most two commits\n${DIFF_USAGE}`,
         );
       }
-      const [left = "", right = ""] = sides;
       const [from, to] = await Promise.all([
-        resolveRevision(ctx, left || "HEAD"),
-        resolveRevision(ctx, right || "HEAD"),
+        resolveRevision(ctx, range.left || "HEAD"),
+        resolveRevision(ctx, range.right || "HEAD"),
       ]);
       if (from === null || to === null)
         return refuse("INVALID_REVISION", unknownRevisionMessage(word));
-      if (dots === "..") {
+      if (range.operator === "..") {
         commits.push(from, to);
         continue;
       }

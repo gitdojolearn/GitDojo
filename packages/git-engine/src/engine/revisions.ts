@@ -5,6 +5,21 @@ import { reflogEntry } from "./reflog";
 import { resolveCommitRef } from "./refs";
 import { resolveRefOrNull } from "./repository";
 
+export interface RevisionRange {
+  left: string;
+  right: string;
+  operator: ".." | "...";
+}
+
+/** Parses the same one-token range syntax accepted by `git diff`. */
+export function parseRevisionRange(value: string): RevisionRange | null {
+  const operator = value.includes("...") ? "..." : value.includes("..") ? ".." : null;
+  if (operator === null) return null;
+  const sides = value.split(operator);
+  if (sides.length !== 2) return null;
+  return { left: sides[0] ?? "", right: sides[1] ?? "", operator };
+}
+
 const FULL_OID = /^[0-9a-f]{40}$/;
 const SHORT_OID = /^[0-9a-f]{4,39}$/;
 const DIGITS = /^\d+$/;

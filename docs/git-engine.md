@@ -44,6 +44,9 @@ await git.commit({ message: "", amend: true, noEdit: true }); // keep HEAD's mes
 await git.commit({ message: "Fix typo", all: true }); // `git commit -am`: stage tracked changes first
 await git.commit({ message: "" }); // `git commit`: opens the editor (see below)
 await git.log({ oneline: true }); // also { revision: "feature" } and { all: true }
+await git.log({ paths: ["src/app.ts"], author: "Ada", grep: "bug", ignoreCase: true });
+await git.log({ revision: "main..feature", since: "2 days ago", clock: () => Date.now() });
+await git.log({ paths: ["src/old.ts"], follow: true }); // follows exact git mv renames
 await git.log({ graph: true, maxCount: 5, stat: true }); // `git log --graph -5 --stat` (patch: `-p`)
 await git.showBranches(); // `git branch`
 await git.createBranch("feature/login"); // `git branch feature/login [<start-point>]`
@@ -176,12 +179,18 @@ kept in `cause` for debugging and is never rendered.
   other operation being concluded still uses its prepared message, and a blank `-m` is refused.
   `-a` (`all`) stages edits and deletions of tracked files just before committing (when the
   editor is saved, if one opens), never new files.
-- `log` shows decorations (`HEAD -> main`) and supports `--oneline`. Dates use the author's
-  recorded timezone. `-n` / `-<number>` limits the count; `--stat` and `-p` add each commit's
-  diffstat (without mode lines) or patch against its parent, and nothing for merges, as in Git.
-  `--graph` lists commits in topological order and draws Git's lanes (`*`, `|`, `|\`, `|/`) in
-  front of every line (`src/engine/log-graph.ts`); several lanes joining at once get one diagonal
-  each rather than Git's longer routing.
+- `log` shows decorations (`HEAD -> main`) and supports `--oneline`. `-n` / `-<number>` limits
+  the count; `--stat` and `-p` add each commit's diffstat (without mode lines) or path-limited
+  patch against its parent, and nothing for merges, as in Git. `-- <path>...` filters by changed
+  paths; `--follow <path>` continues across exact-content renames made with `git mv`.
+  `--author` and `--grep` use regular-expression matching (`-i` ignores case).
+  `--since` / `--after` and `--until` / `--before` accept absolute dates and relative forms such
+  as `2 days ago`; date bounds use commit timestamps, while the displayed date uses the author's
+  recorded timezone. Relative dates accept an injectable millisecond clock for deterministic
+  tests. `<a>..<b>` shows commits reachable from `b` but not `a`; `<a>...<b>` shows commits unique
+  to either side. `--graph` lists commits in topological order and draws Git's lanes (`*`, `|`,
+  `|\`, `|/`) in front of every line (`src/engine/log-graph.ts`); several lanes joining at once get
+  one diagonal each rather than Git's longer routing.
 - `branch -m [<old>] <new>` renames the current branch (or `old`), moving its reflog (with a
   `Branch: renamed ...` entry) and upstream. It works on an unborn branch, renaming to the same
   name does nothing (so `git branch -M main` always works), and `-M` replaces another branch with

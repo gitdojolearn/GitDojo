@@ -118,6 +118,22 @@ export interface GitLogOptions {
   oneline?: boolean;
   /** Start from this revision instead of HEAD (`git log feature`). */
   revision?: string;
+  /** `-- <path>...`: show commits that changed one of these paths. */
+  paths?: string[];
+  /** `--follow <path>`: continue a single file's history across exact renames. */
+  follow?: boolean;
+  /** `--author=<pattern>`: regular-expression match against author name and email. */
+  author?: string;
+  /** `--grep=<pattern>`: regular-expression match against the full commit message. */
+  grep?: string;
+  /** `-i`: ignore case in author and message pattern filters. */
+  ignoreCase?: boolean;
+  /** `--since` / `--after`: include commits at or after this date. */
+  since?: string;
+  /** `--until` / `--before`: include commits at or before this date. */
+  until?: string;
+  /** Clock returning milliseconds since epoch, injectable for relative-date tests. */
+  clock?: () => number;
   /** `--all`: every branch's history, not just HEAD's. */
   all?: boolean;
   /** `--graph`: draw the branch and merge lines next to the commits (in topological order). */

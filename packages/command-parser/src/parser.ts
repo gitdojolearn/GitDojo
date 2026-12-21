@@ -78,7 +78,9 @@ export function parseCommand(raw: string): ParseResult {
     return { ok: true, command: { program, command, args: [], flags: {}, raw, help: true } };
   }
   const maxArguments = spec.acceptsArguments ? (spec.maxArguments ?? Infinity) : 0;
-  if (args.length > maxArguments) {
+  const argumentCount =
+    spec.maxArgumentsBeforePaths && pathsFrom !== undefined ? pathsFrom : args.length;
+  if (argumentCount > maxArguments) {
     return fail(
       raw,
       parseError(

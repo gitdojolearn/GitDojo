@@ -12,8 +12,8 @@ description: |
   exist, flags like `--graph --all --oneline`, `-n`, `--stat` and `-p` let you see the whole
   shape of the repository and inspect what each commit actually changed.
 
-  Use `git log` to find which commit on `feature/pricing` changed `src/price.js`, tag it as
-  `tax-change`, and create a `review/catalog` branch at the tip of `feature/catalog`.
+  Use `git log` filters to find which commit on `feature/pricing` changed `src/price.js`, tag it
+  as `tax-change`, and create a `review/catalog` branch at the tip of `feature/catalog`.
 
 difficulty: beginner
 
@@ -27,6 +27,7 @@ commands:
   - git log -n
   - git log --stat
   - git log -p
+  - git log -- <path>
   - git tag
   - git branch
 
@@ -39,11 +40,12 @@ content:
           - "`git log --graph --all --oneline` — every branch in one compact tree"
           - "`git log -n 3` — only the newest 3 commits"
           - "`git log <branch>` — walk a branch without switching to it"
+          - "`git log -- src/price.js` — only commits that changed this file"
       - title: Details
         items:
           - "`git log --stat` — which files each commit changed"
           - "`git log -p` — the full line-by-line patch for each commit"
-          - "Combine them: `git log -n 2 --stat feature/pricing`"
+          - "Combine them: `git log -n 2 --stat feature/pricing -- src/price.js`"
 
   - type: example
     title: Seeing all branches at once
@@ -121,7 +123,7 @@ objectives:
 
 hints:
   tag-tax-change:
-    - Run `git log --graph --all --oneline` to see every branch, then `git log --stat feature/pricing` (or `git log -p -n 2 feature/pricing`) to see which commit touched `src/price.js`.
+    - Run `git log --graph --all --oneline` to see every branch, then `git log --stat feature/pricing -- src/price.js` (or `git log -p -n 2 feature/pricing -- src/price.js`) to see which commit touched `src/price.js`.
     - "The commit is one step behind `feature/pricing`'s tip: `feature/pricing~1` (or use its short commit id)."
     - Run `git tag tax-change feature/pricing~1`.
   branch-at-catalog:
@@ -138,7 +140,7 @@ adaptiveHints:
         message: Add shipping banner
     hints:
       - "`tax-change` is on `Add shipping banner`, which only added `banner.html`."
-      - "Check `git log --stat feature/pricing`: the commit that changed `src/price.js` is one step earlier (`feature/pricing~1`)."
+      - "Check `git log --stat feature/pricing -- src/price.js`: the commit that changed `src/price.js` is one step earlier (`feature/pricing~1`)."
       - Run `git tag -d tax-change`, then `git tag tax-change feature/pricing~1`.
 
   - id: tagged-main
