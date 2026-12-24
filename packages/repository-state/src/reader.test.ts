@@ -105,6 +105,7 @@ describe("RepositoryStateReader", () => {
         timestamp: expect.any(Number) as number,
         parents: [],
         changedPaths: ["README.md"],
+        changedBlobs: { "README.md": expect.stringMatching(/^[0-9a-f]{40}$/) as string },
       },
     ]);
   });

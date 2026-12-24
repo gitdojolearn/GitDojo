@@ -31,6 +31,7 @@ export type EducationalCode =
   | "UNRESOLVED_CONFLICTS"
   | "OPERATION_IN_PROGRESS"
   | "NO_OPERATION"
+  | "INCOMPATIBLE_OPTIONS"
   | "NO_COMMITS_YET"
   | "INVALID_BRANCH_NAME"
   | "BRANCH_NOT_MERGED"
@@ -84,6 +85,7 @@ const LEARN = {
   switch: { course: "branching", lesson: "git-switch", title: "Switch Between Branches" },
   head: { course: "branching", lesson: "understanding-head", title: "Understanding HEAD" },
   merge: { course: "merging", lesson: "what-is-merging", title: "What is Merging?" },
+  squash: { course: "merging", lesson: "squash-merge", title: "Squash a Branch into One Commit" },
   fastForward: { course: "merging", lesson: "fast-forward-merge", title: "Fast-Forward Merge" },
   conflicts: {
     course: "merge-conflicts",
@@ -256,6 +258,9 @@ const EXPLANATIONS: Record<EducationalCode, (ctx: Context) => Explanation> = {
       repository?.conflicts.filter((c) => !c.resolved).map((c) => c.path) ??
       [...input.output.matchAll(/Merge conflict in (.+)$/gm)].map((m) => m[1] ?? "");
     const operation = OPERATION_WORDS[gitCommand ?? ""] ?? "merge";
+    // A squash records no merge, so `git merge --abort` has nothing to abort.
+    const cancel =
+      repository?.merge?.squash === true ? "git reset --hard" : `git ${operation} --abort`;
     const finish =
       operation === "merge"
         ? "`git commit`"
@@ -270,7 +275,7 @@ const EXPLANATIONS: Record<EducationalCode, (ctx: Context) => Explanation> = {
       hints: [
         "Open each conflicted file, keep the lines you want and delete every marker line.",
         "Mark each file as resolved with `git add <file>`.",
-        `Then finish with ${finish}${operation === "stash" ? "." : ` (or give up with \`git ${operation} --abort\`).`}`,
+        `Then finish with ${finish}${operation === "stash" ? "." : ` (or give up with \`${cancel}\`).`}`,
       ],
       learnMore: LEARN.markers,
     };
@@ -603,6 +608,20 @@ const EXPLANATIONS: Record<EducationalCode, (ctx: Context) => Explanation> = {
 
   OPERATION_IN_PROGRESS: ({ repository }) => {
     const kind = repository?.merge?.kind ?? "merge";
+    const cancel = repository?.merge?.squash === true ? "git reset --hard" : `git ${kind} --abort`;
+    if (kind === "merge" && repository?.merge && repository.conflicts.length === 0) {
+      return {
+        title: "A merge is waiting to be committed",
+        explanation:
+          "`git merge --no-commit` combined the branches and stopped so you could check the result. Until you commit it or cancel it, Git will not start anything else.",
+        concept: "merging",
+        hints: [
+          "Finish it with `git commit` (or `git merge --continue`).",
+          "Or cancel it with `git merge --abort`.",
+        ],
+        learnMore: LEARN.merge,
+      };
+    }
     return {
       title: `A ${kind} is still in progress`,
       explanation: `The ${kind} stopped for conflicts and is waiting for you. Git does one thing at a time, so it must be finished or cancelled before most other commands.`,
@@ -611,19 +630,52 @@ const EXPLANATIONS: Record<EducationalCode, (ctx: Context) => Explanation> = {
         kind === "merge"
           ? "Resolve and `git add` the conflicted files, then `git commit`."
           : `Resolve and \`git add\` the conflicted files, then \`git ${kind} --continue\`.`,
-        `Or cancel it with \`git ${kind} --abort\`.`,
+        `Or cancel it with \`${cancel}\`.`,
       ],
       learnMore: LEARN.conflicts,
     };
   },
 
-  NO_OPERATION: ({ gitCommand }) => ({
-    title: "There is nothing to continue or abort",
-    explanation: `\`--continue\`, \`--abort\` and \`--skip\` only apply while a ${gitCommand ?? "merge"} is stopped for conflicts. Right now nothing is in progress.`,
-    concept: "merge-conflicts",
-    hints: ["Run `git status` to see what state the repository is in."],
-    learnMore: LEARN.status,
-  }),
+  NO_OPERATION: ({ gitCommand, repository }) => {
+    if (gitCommand === "merge" && repository?.squashPending === true) {
+      return {
+        title: "A squash is not a merge in progress",
+        explanation:
+          "`git merge --squash` only stages the branch's changes. Git does not remember a merge, so there is nothing for `--continue` or `--abort` to act on.",
+        concept: "merging",
+        hints: [
+          "To finish, resolve any conflicts and run `git commit`.",
+          "To back out, run `git reset --hard`. It discards every uncommitted change to tracked files, not only the squash.",
+        ],
+        learnMore: LEARN.squash,
+      };
+    }
+    return {
+      title: "There is nothing to continue or abort",
+      explanation: `\`--continue\`, \`--abort\` and \`--skip\` only apply while a ${gitCommand ?? "merge"} is in progress. Right now nothing is.`,
+      concept: "merge-conflicts",
+      hints: ["Run `git status` to see what state the repository is in."],
+      learnMore: LEARN.status,
+    };
+  },
+
+  INCOMPATIBLE_OPTIONS: ({ input }) => {
+    const squash = input.output.includes("'--squash'");
+    return {
+      title: "Those options contradict each other",
+      explanation: squash
+        ? "`--no-ff` asks for a merge commit; `--squash` asks for no merge to be recorded at all. Git cannot do both."
+        : "Each of those options asks for something different, so Git cannot follow both.",
+      concept: squash ? "merging" : "commands",
+      hints: squash
+        ? [
+            "To land the branch as one ordinary commit, use `git merge --squash <branch>`, then `git commit`.",
+            "To keep the branch's commits and a merge commit, use `git merge --no-ff <branch>`.",
+          ]
+        : ["Pick the one you want and run the command again."],
+      ...(squash ? { learnMore: LEARN.squash } : {}),
+    };
+  },
 
   NO_COMMITS_YET: ({ repository }) => ({
     title: "There are no commits yet",
@@ -655,6 +707,7 @@ const EXPLANATIONS: Record<EducationalCode, (ctx: Context) => Explanation> = {
       concept: "branches",
       hints: [
         `Merge it first (\`git merge ${name}\`) if the work matters.`,
+        "Already squash-merged it? Then its changes are safe in the squash commit, but Git cannot tell: a squash does not record the branch as merged.",
         `Sure it doesn't? \`git branch -D ${name}\` deletes it anyway (the reflog can still find the commits for a while).`,
       ],
       learnMore: LEARN.merge,
@@ -864,6 +917,7 @@ const ERROR_CODE_EXPLANATIONS: Record<CommandErrorCode, ErrorMapping> = {
     if (output.includes("invalid regular expression") || output.includes("is not a valid date")) {
       return "INVALID_LOG_FILTER";
     }
+    if (output.includes("cannot be used together")) return "INCOMPATIBLE_OPTIONS";
     if (output.includes("commit message is required")) return "COMMIT_MESSAGE_REQUIRED";
     if (output.startsWith("Nothing specified") || output.includes("you must specify path")) {
       return "NOTHING_SPECIFIED";

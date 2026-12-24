@@ -410,6 +410,7 @@ const SOLUTIONS: Record<string, PlayStep[]> = {
     "git merge --abort",
     "git merge --no-ff feature/badge",
   ],
+  "squash-merge": ["git merge --squash feature/search", 'git commit -m "Add search"'],
   "restore-old-version": [
     "git show HEAD~2:config.json",
     "git restore --source HEAD~2 config.json",
@@ -1135,6 +1136,18 @@ const STUCK: Record<string, { stuck: PlayStep[]; resolved: PlayStep[] | "reset" 
   "merge-options/fast-forwarded-badge": {
     stuck: ["git merge bugfix/conflict", "git merge --abort", "git merge feature/badge"],
     resolved: ["git reset --hard HEAD~1", "git merge --no-ff feature/badge"],
+  },
+  "squash-merge/merged-with-history": {
+    stuck: ["git merge feature/search"],
+    resolved: [
+      "git reset --hard HEAD~1",
+      "git merge --squash feature/search",
+      'git commit -m "Add search"',
+    ],
+  },
+  "squash-merge/different-message": {
+    stuck: ["git merge --squash feature/search", 'git commit -m "Squash search"'],
+    resolved: ['git commit --amend -m "Add search"'],
   },
   "restore-old-version/restored-not-staged": {
     stuck: ["git restore --source HEAD~2 config.json"],

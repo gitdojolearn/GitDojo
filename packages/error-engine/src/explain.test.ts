@@ -115,6 +115,43 @@ describe("explainCommand", () => {
     expect((await run("git commit -m done"))?.code).toBe("UNRESOLVED_CONFLICTS");
   });
 
+  it("explains squash and no-commit merges", async () => {
+    await firstCommit();
+    await run("git switch -c other");
+    await files.writeFile(WS, "README.md", "# Theirs\n");
+    await run("git add .");
+    await run('git commit -m "Theirs"');
+    await run("git switch main");
+    await files.writeFile(WS, "main.txt", "m\n");
+    await run("git add .");
+    await run('git commit -m "Main"');
+
+    const options = await run("git merge --squash --no-ff other");
+    expect(options?.code).toBe("INCOMPATIBLE_OPTIONS");
+    expect(options?.learnMore?.lesson).toBe("squash-merge");
+    expect((await run("git reset --soft --hard"))?.learnMore).toBeUndefined();
+
+    expect(await run("git merge --no-commit other")).toBeNull();
+    const pending = await run("git switch other");
+    expect(pending?.title).toBe("A merge is waiting to be committed");
+    await run("git merge --abort");
+    expect((await run("git merge --abort"))?.title).toBe("There is nothing to continue or abort");
+
+    await run("git merge --squash other");
+    expect((await run("git merge --abort"))?.title).toBe("A squash is not a merge in progress");
+    await run('git commit -m "Squash"');
+    expect((await run("git branch -d other"))?.hints?.[1]).toContain("Already squash-merged it?");
+
+    // A squash that stops for conflicts cannot be aborted either.
+    await run("git reset --hard HEAD~1");
+    await files.writeFile(WS, "README.md", "# Ours\n");
+    await run("git add .");
+    await run('git commit -m "Ours"');
+    expect((await run("git merge --squash other"))?.hints?.[2]).toBe(
+      "Then finish with `git commit` (or give up with `git reset --hard`).",
+    );
+  });
+
   it("notices a detached HEAD and commits left behind", async () => {
     await firstCommit();
     const detached = await run("git switch --detach HEAD");

@@ -4,6 +4,7 @@ import { branchContainsCommit } from "./validators/branch-contains-commit";
 import { branchExists } from "./validators/branch-exists";
 import { branchNotExists } from "./validators/branch-not-exists";
 import { branchPointsToCommit } from "./validators/branch-points-to-commit";
+import { branchSquashMerged } from "./validators/branch-squash-merged";
 import { branchesMerged } from "./validators/branches-merged";
 import { cleanWorktree } from "./validators/clean-worktree";
 import { commitChanges, fileContent } from "./validators/content";
@@ -59,6 +60,7 @@ export const validatorRegistry: ValidatorRegistry = {
   branch_points_to_commit: branchPointsToCommit,
   commit_on_branch: commitOnBranch,
   branches_merged: branchesMerged,
+  branch_squash_merged: branchSquashMerged,
   merge_commit_exists: mergeCommitExists,
   branch_contains_commit: branchContainsCommit,
   commit_not_on_branch: commitNotOnBranch,

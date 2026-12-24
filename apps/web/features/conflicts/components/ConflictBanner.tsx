@@ -3,6 +3,7 @@
 import { type MergeState } from "@gitdojo/shared-types";
 import { Button, cn } from "@gitdojo/ui";
 import { CircleCheck, FileWarning, TriangleAlert } from "lucide-react";
+import { type ReactNode } from "react";
 import { useRepositoryStore } from "@/features/repository";
 import { useConflictEditorStore } from "../state/use-conflict-editor-store";
 
@@ -19,7 +20,11 @@ function describeOperation(merge: MergeState, branch: string | null) {
   const incoming = <span className="font-mono text-fg">{merge.branch}</span>;
   switch (merge.kind) {
     case "merge":
-      return (
+      return merge.squash ? (
+        <>
+          Squashing {incoming} into {target}.
+        </>
+      ) : (
         <>
           Merging {incoming} into {target}.
         </>
@@ -42,16 +47,65 @@ function describeOperation(merge: MergeState, branch: string | null) {
   }
 }
 
+/** A merge that stopped before committing with nothing to resolve: `--no-commit` or `--squash`. */
+function ReadyToCommitBanner({
+  title,
+  children,
+  className,
+}: {
+  title: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <section
+      role="status"
+      aria-label={title}
+      data-testid="conflict-banner"
+      data-state="ready"
+      className={cn(
+        "mx-3 mt-3 flex animate-gd-enter flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-success/30 bg-success-soft px-4 py-2.5",
+        className,
+      )}
+    >
+      <p className="flex items-center gap-2 text-small font-semibold text-success">
+        <CircleCheck className="size-4" aria-hidden="true" />
+        {title}
+      </p>
+      <p className="text-small text-fg-secondary">{children}</p>
+    </section>
+  );
+}
+
 /**
  * Shown while a merge (or a revert, cherry-pick or rebase step) is stopped for conflicts. Unresolved conflicts get a clear danger state with a button
- * per file; once every conflict is resolved it turns into a reminder to commit.
+ * per file; once every conflict is resolved it turns into a reminder to commit. Merges stopped by
+ * `--no-commit` or `--squash` get the same reminder.
  */
 export function ConflictBanner({ className }: { className?: string }) {
   const merge = useRepositoryStore((state) => state.repositoryState.merge);
   const conflicts = useRepositoryStore((state) => state.repositoryState.conflicts);
   const branch = useRepositoryStore((state) => state.repositoryState.currentBranch);
   const open = useConflictEditorStore((state) => state.open);
-  if (merge === null || conflicts.length === 0) return null;
+  const squashReady = useRepositoryStore(
+    ({ repositoryState }) =>
+      repositoryState.squashPending === true && repositoryState.stagedFiles.length > 0,
+  );
+  if (merge === null) {
+    return squashReady ? (
+      <ReadyToCommitBanner title="Squash staged" className={className}>
+        Run <code className="gd-code">git commit</code> to record it as one ordinary commit.
+      </ReadyToCommitBanner>
+    ) : null;
+  }
+  if (conflicts.length === 0) {
+    return merge.kind === "merge" ? (
+      <ReadyToCommitBanner title="Merge not committed yet" className={className}>
+        {describeOperation(merge, branch)} Run <code className="gd-code">git commit</code> to
+        finish, or <code className="gd-code">git merge --abort</code> to cancel.
+      </ReadyToCommitBanner>
+    ) : null;
+  }
 
   const unresolved = conflicts.filter((conflict) => !conflict.resolved);
   const done = unresolved.length === 0;

@@ -118,6 +118,11 @@ export interface MergeStateRecord {
   /** Every path the operation changed in the working tree, so `--abort` can undo it. */
   touched: string[];
   rebase?: RebaseRecord;
+  /**
+   * `git merge --squash` stopped for conflicts. There is no MERGE_HEAD: the record only lives
+   * until the last conflict is resolved, and the next commit is an ordinary one.
+   */
+  squash?: true;
 }
 
 const STATE_FILE = "GITDOJO_MERGE.json";
@@ -127,6 +132,8 @@ const HEAD_FILES: Record<GitOperationKind, string | null> = {
   revert: "REVERT_HEAD",
   rebase: null,
 };
+/** The message `git merge --squash` prepares for the next `git commit`. */
+const SQUASH_FILE = "SQUASH_MSG";
 
 function gitPath(ctx: GitContext, name: string): string {
   return `${ctx.dir}/.git/${name}`;
@@ -148,7 +155,38 @@ export async function readMergeState(ctx: GitContext): Promise<MergeStateRecord 
   }
 }
 
+async function removeGitFiles(ctx: GitContext, names: readonly string[]): Promise<void> {
+  for (const name of names) {
+    try {
+      await ctx.fs.promises.unlink(gitPath(ctx, name));
+    } catch (error) {
+      if (!hasErrorCode(error, "ENOENT")) throw error;
+    }
+  }
+}
+
+/** The message a squash merge left for the next commit, or `null` when there is none. */
+export async function readSquashMessage(ctx: GitContext): Promise<string | null> {
+  try {
+    const raw = await ctx.fs.promises.readFile(gitPath(ctx, SQUASH_FILE), { encoding: "utf8" });
+    return typeof raw === "string" ? raw : new TextDecoder().decode(raw);
+  } catch (error) {
+    if (hasErrorCode(error, "ENOENT")) return null;
+    throw error;
+  }
+}
+
+export async function writeSquashMessage(ctx: GitContext, message: string): Promise<void> {
+  await ctx.fs.promises.writeFile(gitPath(ctx, SQUASH_FILE), `${message}\n`, "utf8");
+}
+
 export async function writeMergeState(ctx: GitContext, state: MergeStateRecord): Promise<void> {
+  if (state.squash) {
+    // Once nothing is conflicted, a squash is just staged changes and a prepared message.
+    if (unresolvedConflicts(state).length === 0) await removeGitFiles(ctx, [STATE_FILE]);
+    else await ctx.fs.promises.writeFile(gitPath(ctx, STATE_FILE), JSON.stringify(state), "utf8");
+    return;
+  }
   const headFile = HEAD_FILES[operationKind(state)];
   if (headFile !== null) {
     await ctx.fs.promises.writeFile(gitPath(ctx, headFile), `${state.theirs}\n`, "utf8");
@@ -157,15 +195,14 @@ export async function writeMergeState(ctx: GitContext, state: MergeStateRecord):
   await ctx.fs.promises.writeFile(gitPath(ctx, STATE_FILE), JSON.stringify(state), "utf8");
 }
 
+/** Forgets the operation in progress, and any message a squash merge prepared. */
 export async function clearMergeState(ctx: GitContext): Promise<void> {
-  const files = [...Object.values(HEAD_FILES).filter((f) => f !== null), "MERGE_MSG", STATE_FILE];
-  for (const name of files) {
-    try {
-      await ctx.fs.promises.unlink(gitPath(ctx, name));
-    } catch (error) {
-      if (!hasErrorCode(error, "ENOENT")) throw error;
-    }
-  }
+  await removeGitFiles(ctx, [
+    ...Object.values(HEAD_FILES).filter((file) => file !== null),
+    "MERGE_MSG",
+    SQUASH_FILE,
+    STATE_FILE,
+  ]);
 }
 
 export function unresolvedConflicts(state: MergeStateRecord | null): MergeConflictRecord[] {
@@ -177,6 +214,14 @@ export function unresolvedConflicts(state: MergeStateRecord | null): MergeConfli
  * `git switch` during a cherry-pick.
  */
 export function operationInProgressMessage(state: MergeStateRecord): string {
+  if (state.squash) {
+    return [
+      "error: Merging is not possible because you have unmerged files.",
+      "hint: Fix them up in the work tree, and then use 'git add/rm <file>'",
+      "hint: as appropriate to mark resolution and make a commit.",
+      "fatal: Exiting because of an unresolved conflict.",
+    ].join("\n");
+  }
   switch (operationKind(state)) {
     case "merge":
       return "fatal: You have not concluded your merge (MERGE_HEAD exists).\nPlease, commit your changes before you merge.";

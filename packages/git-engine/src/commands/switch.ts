@@ -7,7 +7,7 @@ import {
   type GitSwitchData,
   type GitSwitchResult,
 } from "../engine/git-engine";
-import { readMergeState } from "../engine/merge-state";
+import { clearMergeState, readMergeState } from "../engine/merge-state";
 import { logBranchMove, logHeadMove, previousCheckout } from "../engine/reflog";
 import {
   currentBranch,
@@ -300,6 +300,7 @@ export async function runDetach(
   const checkout = await checkoutCommit(ctx, head, target);
   if (!checkout.ok) return failure(checkout.error);
   await detachAt(ctx, target);
+  await clearMergeState(ctx);
   if (head !== target || branch !== null) {
     await logHeadMove(ctx, {
       from: head,
@@ -334,11 +335,14 @@ export async function runDetach(
 async function switchPreconditions(ctx: GitContext, name: string): Promise<GitSwitchResult | null> {
   if (name === "") return failure(gitError("INVALID_ARGUMENT", MISSING_BRANCH_ARGUMENT));
   if (!(await isRepository(ctx))) return notARepository();
-  if (await readMergeState(ctx)) {
+  const operation = await readMergeState(ctx);
+  if (operation) {
+    // A squash has no merge to abort.
+    const cancel = operation.squash ? "git reset --hard" : "git merge --abort";
     return failure(
       gitError(
         "MERGE_IN_PROGRESS",
-        "error: you need to resolve your current index first\nhint: Finish the merge with 'git commit', or cancel it with 'git merge --abort'.",
+        `error: you need to resolve your current index first\nhint: Finish the merge with 'git commit', or cancel it with '${cancel}'.`,
       ),
     );
   }
@@ -353,12 +357,14 @@ export async function runSwitch(
 ): Promise<GitSwitchResult> {
   const guard = await switchPreconditions(ctx, name);
   if (guard) return guard;
-  if (create) return createAndSwitch(ctx, name, startPoint);
-  if (name !== "-") return switchToExisting(ctx, name);
-
-  const previous = await previousCheckout(ctx);
-  if (previous === null) {
+  const target = name === "-" && !create ? await previousCheckout(ctx) : name;
+  if (target === null) {
     return failure(gitError("BRANCH_NOT_FOUND", "fatal: invalid reference: @{-1}"));
   }
-  return switchToExisting(ctx, previous);
+  const switched = create
+    ? await createAndSwitch(ctx, target, startPoint)
+    : await switchToExisting(ctx, target);
+  // Like Git: staged changes may come along, but not the message a squash merge prepared.
+  if (switched.ok) await clearMergeState(ctx);
+  return switched;
 }

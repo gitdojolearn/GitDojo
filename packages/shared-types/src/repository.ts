@@ -29,6 +29,11 @@ export interface CommitState {
   parents: string[];
   /** Paths whose blobs differ from the first parent (or every path for a root commit). */
   changedPaths: string[];
+  /**
+   * The blob each changed path has in this commit (`null` where the commit deletes it), so
+   * validators can compare content across commits.
+   */
+  changedBlobs?: Record<string, string | null>;
 }
 
 export interface BranchState {
@@ -124,8 +129,8 @@ export interface ConflictState {
 export type OperationKind = "merge" | "revert" | "cherry-pick" | "rebase";
 
 /**
- * An operation that stopped for conflicts and has not been finished or aborted yet: a merge, or a
- * revert, cherry-pick or rebase step.
+ * An operation that has not been finished or aborted yet: a merge, or a revert, cherry-pick or
+ * rebase step. It stopped for conflicts, or (merges) because of `--no-commit`.
  */
 export interface MergeState {
   kind: OperationKind;
@@ -135,6 +140,11 @@ export interface MergeState {
   oid: string;
   /** Rebases: the branch being rebased, its new base, and commits left after this one. */
   rebase?: { branch: string; onto: string; remaining: number };
+  /**
+   * `git merge --squash` stopped for conflicts. Git records no merge, so there is nothing to
+   * continue or abort; this goes away once the last conflict is resolved.
+   */
+  squash?: true;
 }
 
 /** One `git stash` entry, newest first. */
@@ -179,8 +189,10 @@ export interface RepositoryState {
   stagedFiles: FileState[];
   /** Conflicts of the operation in progress; empty when nothing is in progress. */
   conflicts: ConflictState[];
-  /** The merge, revert, cherry-pick or rebase stopped for conflicts, if any. */
+  /** The merge, revert, cherry-pick or rebase in progress, if any. */
   merge: MergeState | null;
+  /** `git merge --squash` staged a branch's changes; the next commit records them as one. */
+  squashPending?: true;
   /** `git stash list`, newest first. */
   stashes: StashState[];
   /** Where HEAD has been, newest first (what `git reflog` shows). */

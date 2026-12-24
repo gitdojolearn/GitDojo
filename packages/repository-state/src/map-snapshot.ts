@@ -42,6 +42,7 @@ function commitState(commit: GitCommitInfo): CommitState {
     timestamp: commit.author.timestamp,
     parents: commit.parents,
     changedPaths: commit.changedPaths,
+    ...(commit.changedBlobs ? { changedBlobs: commit.changedBlobs } : {}),
   };
 }
 
@@ -92,7 +93,9 @@ export function toRepositoryState(snapshot: GitRepositorySnapshot): RepositorySt
       branch: snapshot.merge.branch,
       oid: snapshot.merge.theirs,
       ...(snapshot.merge.rebase ? { rebase: snapshot.merge.rebase } : {}),
+      ...(snapshot.merge.squash ? { squash: true } : {}),
     },
+    ...(snapshot.squashPending ? { squashPending: true } : {}),
     stashes: snapshot.stashes.map((stash) => ({
       selector: `stash@{${String(stash.index)}}`,
       message: stash.message,

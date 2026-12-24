@@ -57,6 +57,9 @@ await git.createAndSwitchBranch("bugfix", "main~1"); // `git switch -c bugfix [<
 await git.detachHead("HEAD~1", { advice: false }); // `git switch --detach HEAD~1`
 await git.listBranches(); // BranchState[] as data, no output
 await git.merge("feature/login"); // fast-forward or merge commit; { noFastForward, fastForwardOnly }
+await git.merge("feature/login", { squash: true }); // `git merge --squash`: stage only, no merge
+await git.merge("feature/login", { noCommit: true }); // `git merge --no-commit`: leaves it pending
+await git.continueMerge(); // `git merge --continue`
 await git.abortMerge(); // `git merge --abort`
 
 await git.diff({ staged: false, paths: [] }); // `git diff [--staged] [<path>...]`
@@ -126,7 +129,7 @@ kept in `cause` for debugging and is never rendered.
 | `MERGE_CONFLICT`        | `merge` stopped with conflicts (`data.type: "conflict"`)            | `CONFLICT (content): Merge conflict in x` and the failure summary      |
 | `MERGE_IN_PROGRESS`     | `merge` or `switch` while a merge is unfinished                     | `fatal: You have not concluded your merge (MERGE_HEAD exists).`        |
 | `UNRESOLVED_CONFLICTS`  | `commit` while conflicts remain                                     | `error: Committing is not possible because you have unmerged files.`   |
-| `NO_MERGE`              | `merge --abort` with no merge in progress                           | `fatal: There is no merge to abort (MERGE_HEAD missing).`              |
+| `NO_MERGE`              | `merge --abort` / `--continue` with no merge in progress            | `fatal: There is no merge to abort (MERGE_HEAD missing).`              |
 | `NOT_FAST_FORWARD`      | `merge --ff-only` when the branches have diverged                   | `fatal: Not possible to fast-forward, aborting.`                       |
 | `INVALID_REVISION`      | A commit-ish that names no commit                                   | e.g. `fatal: bad revision 'x'`, `fatal: invalid reference: x`          |
 | `BRANCH_CHECKED_OUT`    | `branch -d` on the current branch                                   | `error: cannot delete branch 'main' used by worktree at ...`           |
@@ -242,6 +245,16 @@ functions, so conflicts are deterministic and behave like Git's:
 merging`. `git commit` refuses while conflicts remain, then creates the merge commit; `-m` is
   optional during a merge (the prepared message is used).
 - **Aborting.** `git merge --abort` restores every path the merge touched to HEAD's version.
+- **`--no-commit`.** The merge stops after staging its result, with the same state files as a
+  conflicted merge but no conflicts (`snapshot.merge.conflicts` is empty). `git commit` or
+  `git merge --continue` makes the two-parent commit. As in Git, a possible fast-forward still
+  happens, unless `--no-ff` is given too.
+- **`--squash`.** The combined changes are staged and `.git/SQUASH_MSG` lists the squashed commits.
+  HEAD does not move, and there is no `MERGE_HEAD`, so nothing can be continued or aborted. The
+  snapshot only says `squashPending`. The next `git commit` opens the editor with that message and
+  makes an ordinary single-parent commit. Committing, resetting, stashing or switching branches
+  removes the message. If the squash conflicts, `snapshot.merge` has `squash: true` until the last
+  conflict is resolved; `git reset --hard` backs out.
 - Merging refuses to overwrite uncommitted changes to paths it would change, and a three-way
   merge refuses while anything is staged. `switch` refuses during a merge.
 

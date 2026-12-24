@@ -67,6 +67,8 @@ export interface GitStatusData {
     /** The commit being reverted, cherry-picked or replayed. */
     commit: string;
     unresolved: { path: string; kind: ConflictKind }[];
+    /** `git merge --squash` stopped for conflicts: there is no MERGE_HEAD. */
+    squash?: true;
     /** Rebases: the branch being rebased and where to, and whether it is `git rebase -i`. */
     rebase?: {
       branch: string;
@@ -108,6 +110,8 @@ export interface GitCommitInfo {
   parents: string[];
   /** Paths changed relative to the first parent (or every path for a root commit). */
   changedPaths: string[];
+  /** The blob each changed path has in this commit; `null` where the commit deletes it. */
+  changedBlobs?: Record<string, string | null>;
 }
 
 export interface GitLogData {
@@ -403,13 +407,24 @@ export interface GitMergeOptions {
   noFastForward?: boolean;
   /** `--ff-only`: refuse unless the merge is a fast-forward. */
   fastForwardOnly?: boolean;
+  /**
+   * `--squash`: stage the branch's combined changes and prepare a message, but leave HEAD alone
+   * and record no merge. The next `git commit` makes an ordinary, single-parent commit.
+   */
+  squash?: boolean;
+  /**
+   * `--no-commit`: stop before making the merge commit, with the merge in progress. As in Git, a
+   * fast-forward makes no commit, so it still goes ahead unless `noFastForward` is set too.
+   */
+  noCommit?: boolean;
   /** The merge commit's message, instead of `Merge branch '<branch>'` (used by `git pull`). */
   message?: string;
 }
 
 export interface GitMergeData {
-  type: "fast-forward" | "merge-commit" | "conflict" | "up-to-date";
-  /** The commit the current branch now points to (not set for conflicts). */
+  /** `squash`: changes staged, no merge recorded. `stopped`: `--no-commit`, merge in progress. */
+  type: "fast-forward" | "merge-commit" | "conflict" | "up-to-date" | "squash" | "stopped";
+  /** The commit the current branch now points to (only set when nothing is left to commit). */
   oid?: string;
   /** Paths left conflicted. */
   conflicts?: string[];
@@ -433,6 +448,8 @@ export interface GitMergeInfo {
   /** Merges: the branch being merged in. Otherwise the commit being applied, `abc1234 (subject)`. */
   branch: string;
   theirs: string;
+  /** `git merge --squash` stopped for conflicts: there is no merge to continue or abort. */
+  squash?: true;
   conflicts: GitConflictInfo[];
   /** Rebases: the branch being rebased, where onto, and how many commits are left after this one. */
   rebase?: { branch: string; onto: string; remaining: number };
@@ -585,8 +602,10 @@ export interface GitRepositorySnapshot {
   /** Commits reachable from HEAD or any branch, children before parents. */
   allCommits: GitCommitInfo[];
   entries: GitStatusEntry[];
-  /** The merge in progress, if one stopped for conflicts. */
+  /** The operation in progress: stopped for conflicts, or a merge stopped by `--no-commit`. */
   merge: GitMergeInfo | null;
+  /** `git merge --squash` prepared a message that the next commit will use. */
+  squashPending?: true;
   /** HEAD's reflog, newest first. */
   reflog: GitReflogEntry[];
   /** `git stash list`, newest first. */
@@ -706,8 +725,10 @@ export interface GitEngine {
    * commit. Conflicts leave the merge in progress (`ok: false`, `data.type: "conflict"`).
    */
   merge(branch: string, options?: GitMergeOptions): Promise<GitMergeResult>;
-  /** `git merge --abort`: undoes a merge that stopped for conflicts. */
+  /** `git merge --abort`: undoes a merge that stopped for conflicts or for `--no-commit`. */
   abortMerge(): Promise<GitAbortMergeResult>;
+  /** `git merge --continue`: commits the merge in progress with its prepared message. */
+  continueMerge(): Promise<GitCommitResult>;
   /**
    * `git diff [--staged] [<commit> [<commit>]] [<path>...]`: unified diff of unstaged (or staged)
    * changes, or between commits.

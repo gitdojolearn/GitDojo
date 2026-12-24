@@ -32,7 +32,7 @@ import { runReflog } from "../commands/reflog";
 import { runReset } from "../commands/reset";
 import { runCheckoutFiles, runRestore } from "../commands/restore";
 import { runRm } from "../commands/rm";
-import { runAbortMerge, runMerge } from "../commands/merge";
+import { runAbortMerge, runContinueMerge, runMerge } from "../commands/merge";
 import { readSnapshot } from "../commands/snapshot";
 import {
   runStashApply,
@@ -212,6 +212,12 @@ export class IsomorphicGitEngine implements GitEngine {
 
   abortMerge(): Promise<GitAbortMergeResult> {
     return mutating(this.ctx, () => runAbortMerge(this.ctx));
+  }
+
+  continueMerge(): Promise<GitCommitResult> {
+    return mutating(this.ctx, () =>
+      runContinueMerge(this.ctx, (ctx) => runCommit(ctx, { message: "" })),
+    );
   }
 
   diff(options?: GitDiffOptions): Promise<GitDiffResult> {

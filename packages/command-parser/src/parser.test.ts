@@ -183,6 +183,12 @@ describe("parseCommand", () => {
       flags: {},
     });
     expect(parsed("git merge --no-ff feature/login").flags).toEqual({ "no-ff": true });
+    expect(parsed("git merge --squash feature/login")).toMatchObject({
+      flags: { squash: true },
+      args: ["feature/login"],
+    });
+    expect(parsed("git merge --no-commit feature/login").flags).toEqual({ "no-commit": true });
+    expect(parsed("git merge --continue").flags).toEqual({ continue: true });
     expect(parsed("git merge --abort")).toMatchObject({ args: [], flags: { abort: true } });
   });
 

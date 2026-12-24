@@ -2,7 +2,7 @@ import { type GitContext } from "../engine/context";
 import { formatDiffStat } from "../engine/diff";
 import { failure, gitError, notARepository, success } from "../engine/errors";
 import { type GitStashPushOptions, type GitStashResult } from "../engine/git-engine";
-import { operationInProgressMessage, readMergeState } from "../engine/merge-state";
+import { clearMergeState, operationInProgressMessage, readMergeState } from "../engine/merge-state";
 import {
   currentBranch,
   describeCommit,
@@ -95,6 +95,9 @@ export async function runStashPush(
       }),
     ),
   );
+
+  // Git resets to HEAD here, which forgets the message a squash merge prepared.
+  await clearMergeState(ctx);
 
   const branch = await currentBranch(ctx);
   const where = branch ?? "(no branch)";
