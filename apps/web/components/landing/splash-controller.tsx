@@ -1,12 +1,14 @@
 "use client";
 
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 import { REDUCED_MOTION_QUERY, SPLASH_ATTRIBUTE } from "./splash-script";
 
 const REPLAY_EVENT = "gitdojo:intro-replay";
 const SKIP_BUTTON_ID = "gd-splash-skip";
 /** Once the overlay has gone, the hero's rise-in still has this long to finish. */
 const HERO_SETTLE_MS = 450;
+
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 function mode() {
   return document.documentElement.getAttribute(SPLASH_ATTRIBUTE);
@@ -17,9 +19,19 @@ function isPlaying() {
   return current === "play" || current === "static";
 }
 
+function splashMode(): "static" | "play" {
+  return window.matchMedia(REDUCED_MOTION_QUERY).matches ? "static" : "play";
+}
+
+function shouldStartSplash() {
+  return window.location.pathname === "/" && !window.location.hash;
+}
+
 /** Fades the intro out early. Focus never stays on a control that is about to disappear. */
 function skipIntro(overlay: HTMLElement) {
   if (!isPlaying()) return;
+  // Once gd-splash-out has hidden the overlay, do not flash it back into "skip" while the hero settles.
+  if (getComputedStyle(overlay).visibility === "hidden") return;
   const hadFocus = overlay.contains(document.activeElement);
   document.documentElement.setAttribute(SPLASH_ATTRIBUTE, "skip");
   if (hadFocus) document.getElementById("hero-heading")?.focus({ preventScroll: true });
@@ -31,20 +43,29 @@ export function replayIntro() {
   root.removeAttribute(SPLASH_ATTRIBUTE);
   // Reading layout applies the removal, so the animations start over when it is added back.
   root.getBoundingClientRect();
-  root.setAttribute(
-    SPLASH_ATTRIBUTE,
-    window.matchMedia(REDUCED_MOTION_QUERY).matches ? "static" : "play",
-  );
+  root.setAttribute(SPLASH_ATTRIBUTE, splashMode());
   window.dispatchEvent(new Event(REPLAY_EVENT));
 }
 
 /**
- * The intro's overlay. The sequence itself is CSS (splash.css) and starts at first paint, before
- * this hydrates; this only ends it early (Skip, Escape, scrolling, a tap, or moving focus into
- * the page) and removes the attribute afterwards, so the page underneath is left untouched.
+ * The intro's overlay. On full page loads the sequence starts in CSS (splash.css) at first paint,
+ * before hydration; on client-side returns to `/` this starts it before paint as well. It also ends
+ * the intro early (Skip, Escape, scrolling, a tap, or moving focus into the page) and removes the
+ * attribute afterwards, so the page underneath is left untouched.
  */
 export function SplashController({ children }: { children: ReactNode }) {
   const overlay = useRef<HTMLDivElement>(null);
+
+  useIsomorphicLayoutEffect(() => {
+    const root = document.documentElement;
+    // Full page loads already set the attribute in SPLASH_SCRIPT; client-side navigation does not.
+    if (!mode() && shouldStartSplash()) {
+      root.setAttribute(SPLASH_ATTRIBUTE, splashMode());
+    }
+    return () => {
+      root.removeAttribute(SPLASH_ATTRIBUTE);
+    };
+  }, []);
 
   useEffect(() => {
     const element = overlay.current;
@@ -53,6 +74,7 @@ export function SplashController({ children }: { children: ReactNode }) {
     let settle: ReturnType<typeof setTimeout> | undefined;
 
     const skip = () => {
+      if (settle !== undefined) return;
       skipIntro(element);
     };
     const onAnimationEnd = (event: AnimationEvent) => {
@@ -63,6 +85,7 @@ export function SplashController({ children }: { children: ReactNode }) {
       clearTimeout(settle);
       settle = setTimeout(
         () => {
+          settle = undefined;
           root.removeAttribute(SPLASH_ATTRIBUTE);
         },
         mode() === "play" ? HERO_SETTLE_MS : 0,
@@ -82,6 +105,7 @@ export function SplashController({ children }: { children: ReactNode }) {
     };
     const onReplay = () => {
       clearTimeout(settle);
+      settle = undefined;
       document.getElementById(SKIP_BUTTON_ID)?.focus({ preventScroll: true });
     };
 
@@ -94,6 +118,7 @@ export function SplashController({ children }: { children: ReactNode }) {
     window.addEventListener(REPLAY_EVENT, onReplay);
     return () => {
       clearTimeout(settle);
+      settle = undefined;
       element.removeEventListener("animationend", onAnimationEnd);
       element.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("keydown", onKeyDown);

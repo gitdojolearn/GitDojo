@@ -57,6 +57,9 @@ for (const theme of THEMES) {
     for (const { name, path } of PAGES) {
       test(`${name} has no detectable accessibility violations`, async ({ page }) => {
         await page.goto(path);
+        if (path === "/") {
+          await expect(page.getByTestId("splash")).toBeHidden({ timeout: 5000 });
+        }
         await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
         await expectNoViolations(page);
       });

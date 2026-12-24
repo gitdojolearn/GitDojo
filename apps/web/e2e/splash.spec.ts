@@ -17,11 +17,22 @@ test("each landing-page visit opens with the intro, which gives way to the page 
   await page.getByTestId("hero-start").click();
   await expect(page).toHaveURL(/\/learn\//);
 
-  // Returning to the landing page replays the intro.
+  // Returning to the landing page replays the intro on full loads too.
   await page.goto("/");
   await expect(intro(page)).toHaveAttribute("data-splash", "play");
   await expect(page.getByTestId("splash")).toBeVisible();
   await expect(intro(page)).not.toHaveAttribute("data-splash", /.*/, { timeout: 5000 });
+});
+
+test("returning to the landing page through the home link replays the intro", async ({ page }) => {
+  await page.goto("/learn");
+  await expect(intro(page)).not.toHaveAttribute("data-splash", /.*/);
+  await page.getByRole("link", { name: "GitDojo home" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(intro(page)).toHaveAttribute("data-splash", "play");
+  await expect(page.getByTestId("splash")).toBeVisible();
+  await expect(intro(page)).not.toHaveAttribute("data-splash", /.*/, { timeout: 5000 });
+  await expect(page.getByTestId("splash")).toBeHidden();
 });
 
 test("Skip is the first Tab stop, and skipping hands focus to the page", async ({ page }) => {
@@ -92,4 +103,15 @@ test.describe("with reduced motion", () => {
       await expect(page.getByTestId("splash")).toBeHidden({ timeout: 5000 });
     });
   }
+
+  test("shows the static intro when returning home through the header link", async ({ page }) => {
+    await page.goto("/learn");
+    await expect(intro(page)).not.toHaveAttribute("data-splash", /.*/);
+    await page.getByRole("link", { name: "GitDojo home" }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(intro(page)).toHaveAttribute("data-splash", "static");
+    await expect(page.getByTestId("splash")).toBeVisible();
+    await expect(intro(page)).not.toHaveAttribute("data-splash", /.*/, { timeout: 5000 });
+    await expect(page.getByTestId("splash")).toBeHidden();
+  });
 });
