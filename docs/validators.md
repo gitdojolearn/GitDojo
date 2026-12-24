@@ -62,23 +62,33 @@ validator:
 
 ### Merge validators
 
-| Type                      | Fields                | Passes when                                                                           |
-| ------------------------- | --------------------- | ------------------------------------------------------------------------------------- |
-| `branches_merged`         | `branch`, `into?`     | `branch`'s tip is reachable from `into` (default: the current branch).                |
-| `merge_commit_exists`     | `branch?`, `message?` | A commit with two or more parents is in `branch`'s history (default: HEAD).           |
-| `branch_contains_commit`  | `branch`, `message`   | A commit with exactly `message` is in `branch`'s history.                             |
-| `conflict_exists`         | `file?`               | A merge is in progress with a conflict (in `file`, if given).                         |
-| `conflict_resolved`       | `file`                | The conflict in `file` has had its markers removed and been staged with `git add`.    |
-| `conflict_ready_to_stage` | `file`                | `file` is still in conflict, but its working-tree text has no marker lines left.      |
-| `all_conflicts_resolved`  | –                     | A merge is in progress, it has conflicts, and every one is resolved.                  |
-| `merge_completed`         | `branch?`             | No merge is in progress and HEAD's history has a merge commit (with `branch` merged). |
+| Type                      | Fields                | Passes when                                                                                                                 |
+| ------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `branches_merged`         | `branch`, `into?`     | `branch`'s tip is reachable from `into` (default: the current branch).                                                      |
+| `branch_squash_merged`    | `branch`, `into?`     | One single-parent commit on `into` (default: the current branch) has all of `branch`'s changes, and `branch` is not merged. |
+| `merge_commit_exists`     | `branch?`, `message?` | A commit with two or more parents is in `branch`'s history (default: HEAD).                                                 |
+| `branch_contains_commit`  | `branch`, `message`   | A commit with exactly `message` is in `branch`'s history.                                                                   |
+| `conflict_exists`         | `file?`               | A merge is in progress with a conflict (in `file`, if given).                                                               |
+| `conflict_resolved`       | `file`                | The conflict in `file` has had its markers removed and been staged with `git add`.                                          |
+| `conflict_ready_to_stage` | `file`                | `file` is still in conflict, but its working-tree text has no marker lines left.                                            |
+| `all_conflicts_resolved`  | –                     | A merge is in progress, it has conflicts, and every one is resolved.                                                        |
+| `merge_completed`         | `branch?`             | No merge is in progress and HEAD's history has a merge commit (with `branch` merged).                                       |
 
 `branches_merged` passes for fast-forwards and merge commits alike; pair it with
 `branch_points_to_commit` (`sameAs`) or `merge_commit_exists` to require one or the other.
+`branch_squash_merged` is the counterpart for `git merge --squash`: it never passes together with
+`branches_merged`. It compares file content (`CommitState.changedBlobs`), so any way of making that
+one commit counts, while cherry-picking the branch's commits one by one does not. The commit must
+change every file the branch changed. If `into` had also changed one of them, that file's combined
+text is not checked, but at least one file must be exactly the branch's version. So a squash does
+not pass if every file was combined by hand, if a conflict was resolved by keeping `into`'s version
+of a file unchanged, or if it is a second squash of a branch that kept growing.
 `merge_completed` needs a merge commit, so a fast-forward does not count. Conflict validators
 describe the operation in progress (a merge, or a revert, cherry-pick or rebase step stopped for
 conflicts): once it is committed they stop passing, which is fine because progress is sticky.
-`clean_worktree` fails while any such operation is in progress. `conflict_ready_to_stage` exists
+`clean_worktree` fails while any such operation is in progress. A conflicted `git merge --squash`
+is no longer an operation once its last conflict is resolved, so `conflict_resolved` (for that last
+file) and `all_conflicts_resolved` never pass for a squash; use `file_staged` instead. `conflict_ready_to_stage` exists
 for [adaptive hints](./lesson-authoring.md#adaptive-hints): it passes while a learner has edited
 the markers out of a conflicted file but not staged it yet, and stops passing once `git add` marks
 the conflict resolved. A marker is a line that starts with seven `<`, `=` or `>`, the same rule

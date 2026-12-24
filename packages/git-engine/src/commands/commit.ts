@@ -9,6 +9,7 @@ import {
   clearMergeState,
   operationKind,
   readMergeState,
+  readSquashMessage,
   unresolvedConflicts,
   writeMergeState,
 } from "../engine/merge-state";
@@ -51,10 +52,11 @@ function commented(label: string, path: string): string {
 }
 
 /**
- * What Git puts in COMMIT_EDITMSG for a new commit: an empty first line for the message, its
- * help text, then the status as comments (with `-a`, tracked changes count as staged).
+ * What Git puts in COMMIT_EDITMSG for a new commit: an empty first line for the message (or the
+ * one `git merge --squash` prepared), its help text, then the status as comments (with `-a`,
+ * tracked changes count as staged).
  */
-function newCommitTemplate(status: GitStatusData, all: boolean): string {
+function newCommitTemplate(status: GitStatusData, all: boolean, prepared: string | null): string {
   const tracked = new Set(all ? trackedChanges(status.entries).map((entry) => entry.path) : []);
   const staged = status.entries.flatMap((entry) => {
     const change = entry.staged ?? (tracked.has(entry.path) ? entry.unstaged : null);
@@ -75,6 +77,7 @@ function newCommitTemplate(status: GitStatusData, all: boolean): string {
   const section = (title: string, lines: string[]) =>
     lines.length === 0 ? [] : [`# ${title}:`, ...lines, "#"];
   return [
+    ...(prepared === null ? [] : [prepared.trimEnd()]),
     "",
     ...EDITOR_HELP,
     where,
@@ -96,7 +99,7 @@ async function openCommitEditor(
     kind: "commit",
     purpose: "message",
     file: "COMMIT_EDITMSG",
-    content: newCommitTemplate(status, all),
+    content: newCommitTemplate(status, all, await readSquashMessage(ctx)),
     amend: false,
     ...(all ? { all } : {}),
   });
@@ -253,7 +256,8 @@ export async function runCommit(ctx: GitContext, input: GitCommitInput): Promise
       touched: [],
       rebase: { ...merge.rebase, current: null },
     });
-  } else if (merge) {
+  } else {
+    // Also without an operation: the commit uses up the message a squash merge prepared.
     await clearMergeState(ctx);
   }
 

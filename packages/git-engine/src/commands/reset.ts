@@ -5,6 +5,7 @@ import {
   clearMergeState,
   operationKind,
   readMergeState,
+  unresolvedConflicts,
   writeMergeState,
 } from "../engine/merge-state";
 import { matchesPathspec, parsePathspecs } from "../engine/pathspec";
@@ -30,19 +31,32 @@ import {
 /**
  * Makes the index and every tracked file match `target`, discarding local changes (including
  * conflict markers), without moving HEAD. `git reset --hard` plus the aborts of stopped
- * operations use it.
+ * operations use it. `conflicted` paths count as tracked: a modify/delete conflict can leave a file
+ * that neither the index nor HEAD has.
  */
-export async function forceCheckout(ctx: GitContext, target: string | null): Promise<void> {
+export async function forceCheckout(
+  ctx: GitContext,
+  target: string | null,
+  conflicted: readonly string[] = [],
+): Promise<void> {
   const [index, headTree, targetTree] = await Promise.all([
     readIndexFiles(ctx),
     readTreeFiles(ctx, await resolveRefOrNull(ctx, "HEAD")),
     readTreeFiles(ctx, target),
   ]);
-  const tracked = new Set([...index.keys(), ...headTree.keys(), ...targetTree.keys()]);
+  const tracked = new Set([
+    ...index.keys(),
+    ...headTree.keys(),
+    ...targetTree.keys(),
+    ...conflicted,
+  ]);
   const status = new Map((await readStatusEntries(ctx)).map((entry) => [entry.path, entry]));
   const changed = [...tracked].filter(
     (path) =>
-      index.get(path) !== targetTree.get(path) || (status.get(path)?.unstaged ?? null) !== null,
+      // An ignored file has no status entry, so conflicted paths are always included.
+      conflicted.includes(path) ||
+      index.get(path) !== targetTree.get(path) ||
+      (status.get(path)?.unstaged ?? null) !== null,
   );
   await applyWorkingTreeUpdates(
     ctx,
@@ -154,7 +168,11 @@ export async function runReset(
     const [index, headTree] = await Promise.all([readIndexFiles(ctx), readTreeFiles(ctx, head)]);
     if (mode === "hard") {
       // Tracked files (and the commit's files) are overwritten; everything else is left alone.
-      await forceCheckout(ctx, target);
+      await forceCheckout(
+        ctx,
+        target,
+        unresolvedConflicts(operation).map((conflict) => conflict.path),
+      );
     } else {
       const tracked = new Set([...index.keys(), ...headTree.keys(), ...targetTree.keys()]);
       await resetIndexPaths(ctx, tracked, targetTree, target);
@@ -168,10 +186,10 @@ export async function runReset(
         touched: [],
         rebase: { ...rebase, current: null },
       });
-    } else if (operation) {
-      await clearMergeState(ctx);
     }
   }
+  // Every reset also forgets the message a squash merge prepared.
+  if (!rebase) await clearMergeState(ctx);
 
   await moveHead(ctx, branch, target);
   await logHeadMove(ctx, {

@@ -13,7 +13,7 @@ import { readBranches } from "./branch";
 import { readEditorRecord, toPendingEditor } from "../engine/editor-state";
 import { readRemoteTrackingBranches, readTags } from "../engine/refs";
 import { readRemotes } from "../engine/remote-store";
-import { operationKind, readMergeState } from "../engine/merge-state";
+import { operationKind, readMergeState, readSquashMessage } from "../engine/merge-state";
 import { readStashes, toStashEntry } from "../engine/stash-store";
 import { readReflog, ZERO_OID } from "../engine/reflog";
 import { readStatusEntries } from "../engine/status-matrix";
@@ -64,11 +64,12 @@ export async function readSnapshot(ctx: GitContext): Promise<GitRepositorySnapsh
     readReflog(ctx, "HEAD"),
     readStashes(ctx),
   ]);
-  const [tags, remotes, remoteBranches, editor] = await Promise.all([
+  const [tags, remotes, remoteBranches, editor, squashMessage] = await Promise.all([
     readTags(ctx),
     readRemotes(ctx),
     readRemoteTrackingBranches(ctx),
     readEditorRecord(ctx),
+    readSquashMessage(ctx),
   ]);
   const branches: GitBranchInfo[] = branchStates.map(({ name, oid, upstream }) => ({
     name,
@@ -114,8 +115,10 @@ export async function readSnapshot(ctx: GitContext): Promise<GitRepositorySnapsh
     remotes,
     remoteBranches,
     editor: editor && toPendingEditor(editor),
+    ...(squashMessage === null ? {} : { squashPending: true as const }),
     merge: merge && {
       kind: operationKind(merge),
+      ...(merge.squash ? { squash: true as const } : {}),
       ...(merge.rebase
         ? {
             rebase: {

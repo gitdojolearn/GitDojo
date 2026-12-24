@@ -311,3 +311,258 @@ describe("merge conflicts", () => {
     expect((await ws.git.status()).output).toContain("nothing to commit, working tree clean");
   });
 });
+
+/** main and feature/login have both moved on; with `conflict`, they also disagree on auth.ts. */
+async function diverged({ conflict = false } = {}): Promise<TestWorkspace> {
+  const ws = await setup();
+  await ws.git.switchBranch("feature/login");
+  await commit(ws, "Style login\n\nWith a body.", {
+    "login.css": "form {}\n",
+    ...(conflict ? { "src/auth.ts": AUTH.replace("30", "60") } : {}),
+  });
+  await ws.git.switchBranch("main");
+  await commit(ws, "Update README", {
+    "README.md": "# App v2\n",
+    ...(conflict ? { "src/auth.ts": AUTH.replace("30", "45") } : {}),
+  });
+  return ws;
+}
+
+const gitFileExists = (ws: TestWorkspace, name: string) =>
+  ws.fs.promises.stat(`/gitdojo/${ws.workspaceId}/.git/${name}`).then(
+    () => true,
+    () => false,
+  );
+
+describe("merge --squash", () => {
+  it("stages the combined changes without moving HEAD or starting a merge", async () => {
+    const ws = await diverged();
+    const before = await ws.git.snapshot();
+    const result = await ws.git.merge("feature/login", { squash: true });
+    expect(result).toMatchObject({ ok: true, data: { type: "squash" } });
+    expect(result.output).toBe(
+      "Squash commit -- not updating HEAD\nAutomatic merge went well; stopped before committing as requested",
+    );
+
+    const after = await ws.git.snapshot();
+    expect(after).toMatchObject({ head: before.head, merge: null, squashPending: true });
+    expect(after.reflog).toEqual(before.reflog);
+    expect(after.allCommits).toEqual(before.allCommits);
+    expect(await gitFileExists(ws, "MERGE_HEAD")).toBe(false);
+    expect(await gitFileExists(ws, "SQUASH_MSG")).toBe(true);
+    expect((await ws.git.status()).output).toBe(
+      [
+        "On branch main",
+        "",
+        "Changes to be committed:",
+        '  (use "git restore --staged <file>..." to unstage)',
+        "\tnew file:   login.css",
+        "\tnew file:   login.js",
+      ].join("\n"),
+    );
+  });
+
+  it("prefills the editor with the squashed commits and makes a single-parent commit", async () => {
+    const ws = await diverged();
+    const before = await ws.git.snapshot();
+    const feature = before.branches.find((b) => b.name === "feature/login")?.oid ?? "";
+    await ws.git.merge("feature/login", { squash: true });
+    await ws.git.commit({ message: "" });
+    const content = (await ws.git.snapshot()).editor?.content ?? "";
+    expect(content).toMatch(/^Squashed commit of the following:\n\ncommit /);
+    expect(content).toContain(`commit ${feature}\nAuthor: `);
+    expect(content).toContain("\n    Style login\n\n    With a body.\n\ncommit ");
+    expect(content).toContain("\n    Add login form\n");
+    expect(content).not.toContain("Initial commit");
+    expect(content).not.toContain("Update README");
+
+    // Closing without saving keeps the prepared message for the next try.
+    await ws.git.abortEditor();
+    await ws.git.commit({ message: "" });
+    expect((await ws.git.snapshot()).editor?.content).toBe(content);
+
+    expect((await ws.git.closeEditor(content)).ok).toBe(true);
+    const after = await ws.git.snapshot();
+    expect(after.commits[0]?.parents).toEqual([before.head]);
+    expect(after.commits[0]?.message).toMatch(/^Squashed commit of the following:/);
+    expect(after.commits.some((c) => c.oid === feature)).toBe(false);
+    expect(after.squashPending).toBeUndefined();
+    expect(await gitFileExists(ws, "SQUASH_MSG")).toBe(false);
+    expect((await ws.git.deleteBranch("feature/login")).error?.code).toBe("BRANCH_NOT_MERGED");
+  });
+
+  it("does not fast-forward either", async () => {
+    const ws = await setup();
+    const before = await ws.git.snapshot();
+    const result = await ws.git.merge("feature/login", { squash: true, fastForwardOnly: true });
+    expect(result.output).toMatch(
+      /^Updating [0-9a-f]{7}\.\.[0-9a-f]{7}\nFast-forward\nSquash commit -- not updating HEAD\n login\.js \| 1 \+\n/,
+    );
+    expect((await ws.git.snapshot()).head).toBe(before.head);
+    await ws.git.commit({ message: "Add login" });
+    expect((await ws.git.snapshot()).commits[0]?.parents).toEqual([before.head]);
+  });
+
+  it("reports nothing to squash, and refuses an empty branch and staged work", async () => {
+    const ws = await diverged();
+    expect((await ws.git.merge("main", { squash: true })).output).toBe(
+      "Already up to date. (nothing to squash)",
+    );
+    await ws.git.merge("feature/login", { squash: true });
+    // The first squash is still staged.
+    expect((await ws.git.merge("feature/login", { squash: true })).error?.code).toBe(
+      "CHECKOUT_CONFLICT",
+    );
+  });
+
+  it("stops for conflicts without a merge to abort, then commits like any other change", async () => {
+    const ws = await diverged({ conflict: true });
+    const before = await ws.git.snapshot();
+    const result = await ws.git.merge("feature/login", { squash: true });
+    expect(result).toMatchObject({ ok: false, error: { code: "MERGE_CONFLICT" } });
+    expect(result.output).toBe(
+      [
+        "Auto-merging src/auth.ts",
+        "CONFLICT (content): Merge conflict in src/auth.ts",
+        "Squash commit -- not updating HEAD",
+        "Automatic merge failed; fix conflicts and then commit the result.",
+      ].join("\n"),
+    );
+    expect(await gitFileExists(ws, "MERGE_HEAD")).toBe(false);
+    expect((await ws.git.snapshot()).merge).toMatchObject({
+      kind: "merge",
+      squash: true,
+      conflicts: [{ path: "src/auth.ts", resolved: false }],
+    });
+    const status = (await ws.git.status()).output;
+    expect(status).toContain("Unmerged paths:");
+    expect(status).not.toContain("merge --abort");
+    expect((await ws.git.abortMerge()).error?.code).toBe("NO_MERGE");
+    expect((await ws.git.continueMerge()).error?.code).toBe("NO_MERGE");
+    expect((await ws.git.commit({ message: "x" })).error?.code).toBe("UNRESOLVED_CONFLICTS");
+    expect((await ws.git.merge("feature/login")).output).toMatch(/^error: Merging is not possible/);
+    expect((await ws.git.switchBranch("feature/login")).output).toContain("git reset --hard");
+
+    await ws.files.writeFile(ws.workspaceId, "src/auth.ts", AUTH.replace("30", "50"));
+    await ws.git.add(["src/auth.ts"]);
+    expect(await ws.git.snapshot()).toMatchObject({ merge: null, squashPending: true });
+    expect((await ws.git.commit({ message: "Add login" })).ok).toBe(true);
+    expect((await ws.git.snapshot()).commits[0]?.parents).toEqual([before.head]);
+  });
+
+  it.each([
+    ["", {}],
+    [" even when it is ignored", { ".gitignore": "README.md\n" }],
+  ])("is undone by reset --hard, including a file only their side has%s", async (_name, extra) => {
+    const ws = await setup();
+    await ws.git.switchBranch("feature/login");
+    await commit(ws, "Edit README", { "README.md": "# Theirs\n" });
+    await ws.git.switchBranch("main");
+    await ws.git.rm(["README.md"]);
+    await commit(ws, "Remove README", extra);
+    const before = await ws.git.snapshot();
+    expect((await ws.git.merge("feature/login", { squash: true })).ok).toBe(false);
+    expect(await ws.files.exists(ws.workspaceId, "README.md")).toBe(true);
+    await ws.git.reset({ mode: "hard" });
+    expect(await ws.files.exists(ws.workspaceId, "README.md")).toBe(false);
+    const after = await ws.git.snapshot();
+    expect({ ...after, reflog: [] }).toEqual({ ...before, reflog: [] });
+  });
+
+  it.each([
+    ["reset", (ws: TestWorkspace) => ws.git.reset()],
+    ["reset --soft", (ws: TestWorkspace) => ws.git.reset({ mode: "soft" })],
+    ["stash", (ws: TestWorkspace) => ws.git.stashPush()],
+    ["switch -c", (ws: TestWorkspace) => ws.git.createAndSwitchBranch("other")],
+    ["commit -m", (ws: TestWorkspace) => ws.git.commit({ message: "Add login" })],
+  ])("forgets the prepared message after %s", async (_name, run) => {
+    const ws = await diverged();
+    await ws.git.merge("feature/login", { squash: true });
+    expect((await run(ws)).ok).toBe(true);
+    expect((await ws.git.snapshot()).squashPending).toBeUndefined();
+  });
+});
+
+describe("merge --no-commit", () => {
+  it("leaves a pending merge that commit concludes with two parents", async () => {
+    const ws = await diverged();
+    const before = await ws.git.snapshot();
+    const feature = before.branches.find((b) => b.name === "feature/login")?.oid;
+    const result = await ws.git.merge("feature/login", { noCommit: true });
+    expect(result).toMatchObject({
+      ok: true,
+      output: "Automatic merge went well; stopped before committing as requested",
+      data: { type: "stopped" },
+    });
+    expect(await gitFileExists(ws, "MERGE_HEAD")).toBe(true);
+    expect(await ws.git.snapshot()).toMatchObject({
+      head: before.head,
+      merge: { kind: "merge", branch: "feature/login", theirs: feature, conflicts: [] },
+    });
+    expect((await ws.git.status()).output).toMatch(
+      /^On branch main\nAll conflicts fixed but you are still merging\.\n {2}\(use "git commit" to conclude merge\)/,
+    );
+    expect((await ws.git.merge("feature/login")).error?.code).toBe("MERGE_IN_PROGRESS");
+
+    expect((await ws.git.commit({ message: "" })).output).toMatch(/Merge branch 'feature\/login'$/);
+    const after = await ws.git.snapshot();
+    expect(after.merge).toBeNull();
+    expect(after.commits[0]?.parents).toEqual([before.head, feature]);
+  });
+
+  it("can be continued, once", async () => {
+    const ws = await diverged();
+    await ws.git.merge("feature/login", { noCommit: true });
+    expect((await ws.git.continueMerge()).ok).toBe(true);
+    expect((await ws.git.snapshot()).commits[0]?.parents).toHaveLength(2);
+    expect(await ws.git.continueMerge()).toMatchObject({
+      ok: false,
+      output: "fatal: There is no merge in progress (MERGE_HEAD missing).",
+      error: { code: "NO_MERGE" },
+    });
+  });
+
+  it("can be aborted back to the state before the merge", async () => {
+    const ws = await diverged();
+    const before = await ws.git.snapshot();
+    await ws.git.merge("feature/login", { noCommit: true });
+    expect((await ws.git.abortMerge()).ok).toBe(true);
+    expect(await ws.git.snapshot()).toEqual(before);
+  });
+
+  it("fast-forwards when it can, as Git does, unless --no-ff is given", async () => {
+    const ff = await setup();
+    expect((await ff.git.merge("feature/login", { noCommit: true })).data?.type).toBe(
+      "fast-forward",
+    );
+    const noFf = await setup();
+    const options = { noCommit: true, noFastForward: true };
+    expect((await noFf.git.merge("feature/login", options)).data?.type).toBe("stopped");
+    await noFf.git.continueMerge();
+    expect((await noFf.git.snapshot()).commits[0]?.parents).toHaveLength(2);
+  });
+
+  it("uses the ordinary conflict flow", async () => {
+    const ws = await diverged({ conflict: true });
+    expect((await ws.git.merge("feature/login", { noCommit: true })).data?.type).toBe("conflict");
+    expect((await ws.git.continueMerge()).error?.code).toBe("UNRESOLVED_CONFLICTS");
+    await ws.files.writeFile(ws.workspaceId, "src/auth.ts", AUTH.replace("30", "50"));
+    await ws.git.add(["src/auth.ts"]);
+    expect((await ws.git.continueMerge()).ok).toBe(true);
+    expect((await ws.git.snapshot()).commits[0]?.parents).toHaveLength(2);
+  });
+});
+
+it("refuses to squash, or force a merge commit, onto a branch without commits", async () => {
+  const ws = await createTestWorkspace();
+  await ws.git.init();
+  const oid = await commit(ws, "Initial commit", { "README.md": "# App\n" });
+  await ws.fs.promises.writeFile(
+    `/gitdojo/${ws.workspaceId}/.git/HEAD`,
+    "ref: refs/heads/empty\n",
+    "utf8",
+  );
+  expect((await ws.git.merge("main", { squash: true })).error?.code).toBe("NO_COMMITS");
+  expect((await ws.git.merge("main", { noFastForward: true })).error?.code).toBe("NO_COMMITS");
+  expect(oid).not.toBe("");
+});

@@ -49,33 +49,34 @@ export function createCommitCache(): CommitCache {
 }
 
 /**
- * Paths each commit changes, by oid. An oid pins the commit's tree and parents (and so their trees),
+ * Paths each commit changes, and the blobs it gives them, by commit oid. An oid pins the commit's tree and parents (and so their trees),
  * so the answer never changes: it is shared across snapshots and workspaces, and each commit's trees
  * are diffed once rather than on every snapshot. Bounded so a long session cannot grow it forever.
  */
-const changedPathsByOid = new Map<string, readonly string[]>();
-const CHANGED_PATHS_LIMIT = 10_000;
+const changesByOid = new Map<string, readonly (readonly [string, string | null])[]>();
+const CHANGES_LIMIT = 10_000;
 
-async function readChangedPaths(
+async function readChanges(
   ctx: GitContext,
   oid: string,
   parent: string | null,
-): Promise<string[]> {
-  const cached = changedPathsByOid.get(oid);
-  if (cached) return [...cached];
+): Promise<readonly (readonly [string, string | null])[]> {
+  const cached = changesByOid.get(oid);
+  if (cached) return cached;
   const [tree, parentTree] = await Promise.all([
     readTreeFiles(ctx, oid),
     readTreeFiles(ctx, parent),
   ]);
-  const changedPaths = [...new Set([...tree.keys(), ...parentTree.keys()])]
+  const changes = [...new Set([...tree.keys(), ...parentTree.keys()])]
     .filter((path) => tree.get(path) !== parentTree.get(path))
-    .sort();
-  if (changedPathsByOid.size >= CHANGED_PATHS_LIMIT) {
-    const oldest = changedPathsByOid.keys().next().value;
-    if (oldest !== undefined) changedPathsByOid.delete(oldest);
+    .sort()
+    .map((path) => [path, tree.get(path) ?? null] as const);
+  if (changesByOid.size >= CHANGES_LIMIT) {
+    const oldest = changesByOid.keys().next().value;
+    if (oldest !== undefined) changesByOid.delete(oldest);
   }
-  changedPathsByOid.set(oid, changedPaths);
-  return [...changedPaths];
+  changesByOid.set(oid, changes);
+  return changes;
 }
 
 async function readCachedCommit(
@@ -86,7 +87,7 @@ async function readCachedCommit(
   const cached = cache.get(oid);
   if (cached) return cached;
   const { commit } = await git.readCommit({ fs: ctx.fs, dir: ctx.dir, oid });
-  const changedPaths = await readChangedPaths(ctx, oid, commit.parent[0] ?? null);
+  const changes = await readChanges(ctx, oid, commit.parent[0] ?? null);
   const entry: CachedCommit = {
     info: {
       oid,
@@ -99,7 +100,8 @@ async function readCachedCommit(
         timezoneOffset: commit.author.timezoneOffset,
       },
       parents: commit.parent,
-      changedPaths,
+      changedPaths: changes.map(([path]) => path),
+      changedBlobs: Object.fromEntries(changes),
     },
     committerTimestamp: commit.committer.timestamp,
   };

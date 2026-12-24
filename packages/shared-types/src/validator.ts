@@ -33,6 +33,11 @@ export type ValidatorDefinition =
   | { type: "commit_on_branch"; branch: string; message?: string; notOn?: string }
   /** Everything on `branch` is also on `into` (default: the current branch). */
   | { type: "branches_merged"; branch: string; into?: string }
+  /**
+   * One ordinary (single-parent) commit on `into` (default: the current branch) brings in
+   * everything `branch` changed, and `branch` itself is not merged.
+   */
+  | { type: "branch_squash_merged"; branch: string; into?: string }
   /** A commit with two parents exists on `branch` (default: HEAD), optionally with `message`. */
   | { type: "merge_commit_exists"; branch?: string; message?: string }
   /** A commit with `message` is reachable from `branch`. */

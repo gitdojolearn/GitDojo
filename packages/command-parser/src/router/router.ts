@@ -163,10 +163,15 @@ const gitHandlers: Record<SupportedGitCommand, GitHandler> = {
     return git.switchBranch(target ?? "");
   },
   merge: (parsed, { git }) => {
-    if (parsed.flags.abort === true) {
-      return parsed.args.length > 0
-        ? invalidArgument(`error: --abort takes no branch\n${MERGE_USAGE}`)
-        : git.abortMerge();
+    for (const action of ["abort", "continue"] as const) {
+      if (parsed.flags[action] !== true) continue;
+      if (parsed.args.length > 0 || Object.keys(parsed.flags).length > 1) {
+        return invalidArgument(`fatal: --${action} expects no arguments\n${MERGE_USAGE}`);
+      }
+      return action === "abort" ? git.abortMerge() : git.continueMerge();
+    }
+    if (parsed.flags.squash === true && parsed.flags["no-ff"] === true) {
+      return invalidArgument("fatal: options '--squash' and '--no-ff' cannot be used together");
     }
     if (parsed.flags["no-ff"] === true && parsed.flags["ff-only"] === true) {
       return invalidArgument("fatal: options '--no-ff' and '--ff-only' cannot be used together");
@@ -174,6 +179,8 @@ const gitHandlers: Record<SupportedGitCommand, GitHandler> = {
     return git.merge(parsed.args[0] ?? "", {
       noFastForward: parsed.flags["no-ff"] === true,
       fastForwardOnly: parsed.flags["ff-only"] === true,
+      squash: parsed.flags.squash === true,
+      noCommit: parsed.flags["no-commit"] === true,
     });
   },
   diff: (parsed, { git }) => {

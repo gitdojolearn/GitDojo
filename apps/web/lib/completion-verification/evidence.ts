@@ -156,17 +156,18 @@ function parseCommit(oid: string, object: ObjectRecord): ParsedCommit {
   };
 }
 
-function changedPaths(
+function changedBlobs(
   commit: ParsedCommit,
   commits: ReadonlyMap<string, ParsedCommit>,
   objects: ReadonlyMap<string, ObjectRecord>,
-): string[] {
+): [string, string | null][] {
   const current = filesAt(objects, commit.tree);
   const parent = commit.parents[0] ? commits.get(commit.parents[0]) : undefined;
   const before = parent ? filesAt(objects, parent.tree) : new Map<string, string>();
   return [...new Set([...current.keys(), ...before.keys()])]
     .filter((path) => current.get(path) !== before.get(path))
-    .sort();
+    .sort()
+    .map((path) => [path, current.get(path) ?? null]);
 }
 
 function reachable(start: readonly string[], commits: ReadonlyMap<string, ParsedCommit>): string[] {
@@ -303,6 +304,7 @@ function repositoryFrom(
   const toCommitState = (oid: string): CommitState => {
     const commit = commits.get(oid);
     if (!commit) throw new Error("missing commit");
+    const changes = changedBlobs(commit, commits, objects);
     return {
       oid,
       shortOid: oid.slice(0, 7),
@@ -311,7 +313,8 @@ function repositoryFrom(
       authorEmail: commit.authorEmail,
       timestamp: commit.timestamp,
       parents: commit.parents,
-      changedPaths: changedPaths(commit, commits, objects),
+      changedPaths: changes.map(([path]) => path),
+      changedBlobs: Object.fromEntries(changes),
     };
   };
   const allRoots = [

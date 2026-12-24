@@ -1,0 +1,154 @@
+# Lesson: Squash a Branch into One Commit
+# Schema and authoring guide: docs/lesson-authoring.md
+id: squash-merge
+slug: squash-merge
+title: Squash a Branch into One Commit
+type: interactive
+
+goal: Land a whole branch on `main` as a single commit with `git merge --squash`.
+
+description: |
+  `feature/search` works, but its history is messy: a first draft, a "WIP" and a typo fix. Many
+  teams do not want those steps on `main`, so they **squash** the branch: all of its changes land
+  as one ordinary commit.
+
+  `git merge --squash` does only half of the job. It stages the branch's combined changes and
+  stops. You record them with `git commit`.
+
+  You are on `main`. Squash `feature/search` into it, with the message `Add search`.
+
+difficulty: intermediate
+
+concepts:
+  - merging
+  - merge-commits
+
+commands:
+  - git merge --squash
+  - git commit
+  - git log --graph --all --oneline
+
+content:
+  - type: comparison
+    title: Merge or squash?
+    columns:
+      - title: git merge
+        items:
+          - Keeps every commit of the branch
+          - Records the branch as merged
+          - "`git branch -d` deletes the branch without complaint"
+      - title: git merge --squash
+        items:
+          - Stages all of the changes, for you to commit as one
+          - Records nothing about the branch
+          - "`git branch -d` refuses, because the branch's own commits are not on `main`"
+
+  - type: example
+    title: Squashing stops before the commit
+    command: git merge --squash feature/search
+    output: |
+      Squash commit -- not updating HEAD
+      Automatic merge went well; stopped before committing as requested
+    explanation: >-
+      `main` has not moved. The changes are staged, and a plain `git commit` opens the editor with
+      a list of the squashed commits to start your message from.
+
+  - type: callout
+    tone: tip
+    body: >-
+      Where did the branch's history go? Nowhere: the commits are still on `feature/search`. The
+      graph shows no line joining it to `main`, because the squash commit has only one parent.
+
+setup:
+  initializeGit: true
+  commits:
+    - message: Initial commit
+      files:
+        README.md: |
+          # Bookstore
+        index.html: |
+          <h1>Bookstore</h1>
+    - message: Add search box
+      branch: feature/search
+      files:
+        search.js: |
+          export function search(term) {
+            return fetch("/api/serach?q=" + term);
+          }
+    - message: WIP styles
+      branch: feature/search
+      files:
+        search.css: |
+          .search {
+            width: 100%;
+          }
+    - message: Fix typo
+      branch: feature/search
+      files:
+        search.js: |
+          export function search(term) {
+            return fetch("/api/search?q=" + term);
+          }
+    - message: Update homepage
+      files:
+        index.html: |
+          <h1>Bookstore</h1>
+          <p>New arrivals every week.</p>
+
+objectives:
+  - id: staged
+    description: Stage everything `feature/search` changed, without committing yet.
+    validator:
+      type: file_staged
+      file: search.js
+
+  - id: squashed
+    description: Record the staged changes on `main` as one ordinary commit.
+    validator:
+      type: branch_squash_merged
+      branch: feature/search
+      into: main
+
+  - id: one-commit
+    description: "`main` has a single new commit, `Add search`, right after `Update homepage`."
+    validator:
+      type: branch_history
+      branch: main
+      messages:
+        - Add search
+        - Update homepage
+
+hints:
+  staged:
+    - A plain `git merge` would bring over all three commits. One option squashes them.
+    - Run `git merge --squash feature/search`, then `git status` to see what it staged.
+  squashed:
+    - The squash is staged but not recorded. What do you normally do with staged changes?
+    - Run `git commit -m "Add search"`.
+  one-commit:
+    - Check the newest commits with `git log --oneline`.
+    - The newest commit's message should be exactly `Add search`.
+
+# Offered while the learner is in one of these states; see docs/lesson-authoring.md#adaptive-hints.
+adaptiveHints:
+  - id: merged-with-history
+    objective: staged
+    when:
+      - type: branches_merged
+        branch: feature/search
+        into: main
+    hints:
+      - "`feature/search` was merged the regular way, so its three commits are all part of `main`'s history now."
+      - Move `main` back to before the merge, then merge again with `--squash`.
+      - Run `git reset --hard HEAD~1`, then `git merge --squash feature/search` and `git commit -m "Add search"`.
+
+  - id: different-message
+    objective: one-commit
+    when:
+      - type: branch_squash_merged
+        branch: feature/search
+        into: main
+    hints:
+      - The squash is on `main`, but its commit does not have the message `Add search`.
+      - You can replace the latest commit's message without changing its content.
+      - Run `git commit --amend -m "Add search"`.

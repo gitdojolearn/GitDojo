@@ -641,5 +641,39 @@ describe("command router", () => {
         errorCode: "NOT_FAST_FORWARD",
       });
     });
+
+    it("squashes, stops before committing, and continues or aborts a merge", async () => {
+      await run("git add .");
+      await run('git commit -m "Second"');
+      await run("git switch -c side HEAD~1");
+      await files.writeFile(WORKSPACE, "side.txt", "s\n");
+      await run("git add side.txt");
+      await run('git commit -m "Side"');
+
+      expect((await run("git merge --squash main")).output).toContain("Squash commit");
+      expect((await run("git merge --continue")).errorCode).toBe("NO_MERGE");
+      await run("git reset --hard");
+      expect((await run("git merge --no-commit main")).output).toContain("stopped before");
+      expect(await run("git merge --abort")).toMatchObject({ ok: true, output: "" });
+      await run("git merge --no-commit main");
+      expect((await run("git merge --continue")).output).toMatch(/Merge branch 'main' into side$/);
+    });
+
+    it("refuses merge options that contradict each other", async () => {
+      expect(await run("git merge --squash --no-ff main")).toMatchObject({
+        output: "fatal: options '--squash' and '--no-ff' cannot be used together",
+        errorCode: "INVALID_ARGUMENT",
+      });
+      for (const command of [
+        "git merge --continue main",
+        "git merge --abort main",
+        "git merge --squash --abort",
+        "git merge --abort --continue",
+      ]) {
+        const result = await run(command);
+        expect(result.errorCode).toBe("INVALID_ARGUMENT");
+        expect(result.output).toMatch(/^fatal: --(abort|continue) expects no arguments\nusage: /);
+      }
+    });
   });
 });

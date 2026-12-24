@@ -27,6 +27,7 @@ export async function readStatusData(ctx: GitContext): Promise<GitStatusData> {
     entries,
     merge: merge && {
       kind: operationKind(merge),
+      ...(merge.squash ? { squash: true as const } : {}),
       commit: merge.theirs,
       unresolved: unresolvedConflicts(merge).map((conflict) => ({
         path: conflict.path,
@@ -84,6 +85,8 @@ function upstreamNotice(upstream: NonNullable<GitStatusData["upstream"]>): strin
 
 /** The lines Git prints under "On branch ..." while an operation is stopped for conflicts. */
 function operationNotice(merge: NonNullable<GitStatusData["merge"]>): string[] {
+  // Without a MERGE_HEAD, Git only knows about the unmerged paths themselves.
+  if (merge.squash) return [];
   const done = merge.unresolved.length === 0;
   const short = shortOid(merge.commit);
   switch (merge.kind) {

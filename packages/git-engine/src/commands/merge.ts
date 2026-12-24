@@ -6,6 +6,7 @@ import { failure, gitError, notARepository, success } from "../engine/errors";
 import {
   type ConflictKind,
   type GitAbortMergeResult,
+  type GitCommitResult,
   type GitMergeOptions,
   type GitMergeResult,
 } from "../engine/git-engine";
@@ -15,6 +16,7 @@ import {
   operationKind,
   readMergeState,
   writeMergeState,
+  writeSquashMessage,
   type MergeConflictRecord,
 } from "../engine/merge-state";
 import { logHeadMove } from "../engine/reflog";
@@ -22,6 +24,7 @@ import {
   currentBranch,
   isRepository,
   moveHead,
+  readCommitsFrom,
   resolveRefOrNull,
   shortOid,
 } from "../engine/repository";
@@ -38,9 +41,13 @@ import {
   updatesFromTree,
 } from "../engine/working-tree";
 import { isValidBranchName } from "./branch";
+import { formatCommit } from "./log";
 
 export const MERGE_USAGE =
-  "usage: git merge [--no-ff | --ff-only] <branch>\n   or: git merge --abort";
+  "usage: git merge [--no-ff | --ff-only] [--squash] [--no-commit] <branch>\n   or: git merge (--continue | --abort)";
+
+const SQUASHED = "Squash commit -- not updating HEAD";
+const STOPPED = "Automatic merge went well; stopped before committing as requested";
 
 export function conflictKind(
   conflict: Pick<MergeConflictRecord, "base" | "ours" | "theirs">,
@@ -82,6 +89,18 @@ async function resolveMergeSource(
   return oid === null ? null : { oid, source: "commit" };
 }
 
+/** What Git puts in SQUASH_MSG: every commit being squashed, newest first, merges left out. */
+async function squashMessage(ctx: GitContext, ours: string, theirs: string): Promise<string> {
+  const known = new Set((await readCommitsFrom(ctx, [ours])).map((commit) => commit.oid));
+  const squashed = (await readCommitsFrom(ctx, [theirs])).filter(
+    (commit) => !known.has(commit.oid) && commit.parents.length < 2,
+  );
+  return [
+    "Squashed commit of the following:",
+    ...squashed.map((commit) => formatCommit(commit, "", false)),
+  ].join("\n\n");
+}
+
 /** `git merge <branch>`. */
 export async function runMerge(
   ctx: GitContext,
@@ -116,7 +135,20 @@ export async function runMerge(
         depth: -1,
       })))
   ) {
-    return success("Already up to date.", { type: "up-to-date", oid: ours });
+    return success(`Already up to date.${options.squash ? " (nothing to squash)" : ""}`, {
+      type: "up-to-date",
+      oid: ours,
+    });
+  }
+  if (ours === null && (options.squash || options.noFastForward)) {
+    return failure(
+      gitError(
+        "NO_COMMITS",
+        options.squash
+          ? "fatal: Squash commit into empty head not supported yet"
+          : "fatal: Non-fast-forward commit does not make sense into an empty head",
+      ),
+    );
   }
 
   const status = new Map((await readStatusEntries(ctx)).map((entry) => [entry.path, entry]));
@@ -155,6 +187,14 @@ export async function runMerge(
       ctx,
       await updatesFromTree(paths, theirsTree, (oid) => readBlob(ctx, oid)),
     );
+    const range = ours === null ? shortOid(theirs) : `${shortOid(ours)}..${shortOid(theirs)}`;
+    const report = [`Updating ${range}`, "Fast-forward"];
+    if (options.squash && ours !== null) {
+      await writeSquashMessage(ctx, await squashMessage(ctx, ours, theirs));
+      return success([...report, SQUASHED, ...formatDiffStat(changes)].join("\n"), {
+        type: "squash",
+      });
+    }
     await moveHead(ctx, branch, theirs);
     await logHeadMove(ctx, {
       from: ours,
@@ -162,8 +202,7 @@ export async function runMerge(
       message: `merge ${name}: Fast-forward`,
       branch,
     });
-    const range = ours === null ? shortOid(theirs) : `${shortOid(ours)}..${shortOid(theirs)}`;
-    return success([`Updating ${range}`, "Fast-forward", ...formatDiffStat(changes)].join("\n"), {
+    return success([...report, ...formatDiffStat(changes)].join("\n"), {
       type: "fast-forward",
       oid: theirs,
     });
@@ -180,8 +219,13 @@ export async function runMerge(
   if (problem) return failure(problem);
   await applyWorkingTreeUpdates(ctx, merged.updates);
 
-  const message = options.message ?? mergeMessage(name, branch, resolved.source);
-  if (merged.conflicts.length > 0) {
+  const message =
+    options.squash && ours !== null
+      ? await squashMessage(ctx, ours, theirs)
+      : (options.message ?? mergeMessage(name, branch, resolved.source));
+  if (options.squash) await writeSquashMessage(ctx, message);
+  const conflicted = merged.conflicts.length > 0;
+  if (conflicted || (options.noCommit && !options.squash)) {
     await writeMergeState(ctx, {
       kind: "merge",
       branch: name,
@@ -190,9 +234,13 @@ export async function runMerge(
       message,
       conflicts: merged.conflicts,
       touched: merged.updates.map((update) => update.path),
+      ...(options.squash ? { squash: true as const } : {}),
     });
+  }
+  if (conflicted) {
     const output = [
       ...merged.report,
+      ...(options.squash ? [SQUASHED] : []),
       "Automatic merge failed; fix conflicts and then commit the result.",
     ].join("\n");
     return {
@@ -201,6 +249,13 @@ export async function runMerge(
       data: { type: "conflict", conflicts: merged.conflicts.map((conflict) => conflict.path) },
       error: gitError("MERGE_CONFLICT", output),
     };
+  }
+
+  if (options.squash) {
+    return success([...merged.report, SQUASHED, STOPPED].join("\n"), { type: "squash" });
+  }
+  if (options.noCommit) {
+    return success([...merged.report, STOPPED].join("\n"), { type: "stopped" });
   }
 
   const oid = await git.commit({
@@ -241,10 +296,26 @@ export async function undoTouchedPaths(ctx: GitContext, touched: readonly string
 export async function runAbortMerge(ctx: GitContext): Promise<GitAbortMergeResult> {
   if (!(await isRepository(ctx))) return notARepository();
   const state = await readMergeState(ctx);
-  if (!state || operationKind(state) !== "merge") {
+  // A squash has no MERGE_HEAD, so Git has nothing to abort, even with conflicts.
+  if (!state || state.squash || operationKind(state) !== "merge") {
     return failure(gitError("NO_MERGE", "fatal: There is no merge to abort (MERGE_HEAD missing)."));
   }
   await undoTouchedPaths(ctx, state.touched);
   // Real `git merge --abort` is silent on success.
   return success("", { restoredPaths: state.touched });
+}
+
+/** `git merge --continue`: `git commit`, but only while a merge is in progress. */
+export async function runContinueMerge(
+  ctx: GitContext,
+  commit: (ctx: GitContext) => Promise<GitCommitResult>,
+): Promise<GitCommitResult> {
+  if (!(await isRepository(ctx))) return notARepository();
+  const state = await readMergeState(ctx);
+  if (!state || state.squash || operationKind(state) !== "merge") {
+    return failure(
+      gitError("NO_MERGE", "fatal: There is no merge in progress (MERGE_HEAD missing)."),
+    );
+  }
+  return commit(ctx);
 }

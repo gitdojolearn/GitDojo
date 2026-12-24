@@ -115,11 +115,15 @@ export const GIT_COMMAND_SPECS = {
   },
   merge: {
     name: "merge",
-    summary: "Join another branch into the current one",
-    usage: "git merge [--no-ff | --ff-only] <branch>",
+    summary: "Join another branch into the current one (--squash: as one ordinary commit)",
+    usage:
+      "git merge [--no-ff | --ff-only] [--squash] [--no-commit] <branch> | git merge (--continue | --abort)",
     flags: [
       { name: "no-ff", takesValue: false },
       { name: "ff-only", takesValue: false },
+      { name: "squash", takesValue: false },
+      { name: "no-commit", takesValue: false },
+      { name: "continue", takesValue: false },
       { name: "abort", takesValue: false },
     ],
     acceptsArguments: true,

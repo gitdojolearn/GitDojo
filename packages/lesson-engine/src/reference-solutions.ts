@@ -209,6 +209,7 @@ export const LESSON_REFERENCE_SOLUTIONS: Readonly<Record<string, readonly PlaySt
     "git merge --abort",
     "git merge --no-ff feature/badge",
   ],
+  "squash-merge": ["git merge --squash feature/search", 'git commit -m "Add search"'],
   "restore-old-version": [
     "git show HEAD~2:config.json",
     "git restore --source HEAD~2 config.json",

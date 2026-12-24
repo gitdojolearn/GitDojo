@@ -2,7 +2,7 @@ import { type GitContext } from "../engine/context";
 import { formatDiffStat } from "../engine/diff";
 import { failure, gitError, notARepository, success } from "../engine/errors";
 import { type GitStashPushOptions, type GitStashResult } from "../engine/git-engine";
-import { operationInProgressMessage, readMergeState } from "../engine/merge-state";
+import { clearMergeState, operationInProgressMessage, readMergeState } from "../engine/merge-state";
 import {
   currentBranch,
   describeCommit,
@@ -109,6 +109,9 @@ export async function runStashPush(
   };
   const stashes = [{ ...record, oid: await stashOid(record) }, ...(await readStashes(ctx))];
   await writeStashes(ctx, stashes);
+  // Git resets to HEAD, which forgets the message a squash merge prepared. Only once the work is
+  // safely stashed: a failure here must not lose it.
+  await clearMergeState(ctx);
   return success(`Saved working directory and index state ${record.message}`, {
     stashes: stashes.map(toStashEntry),
   });

@@ -651,6 +651,8 @@ describe("validatorDefinitionSchema", () => {
       { type: "commit_on_branch", branch: "feature", message: "Add login", notOn: "main" },
       { type: "branches_merged", branch: "feature" },
       { type: "branches_merged", branch: "feature", into: "main" },
+      { type: "branch_squash_merged", branch: "feature" },
+      { type: "branch_squash_merged", branch: "feature", into: "main" },
       { type: "merge_commit_exists" },
       { type: "merge_commit_exists", branch: "main", message: "Merge" },
       { type: "branch_contains_commit", branch: "main", message: "Add login" },
@@ -682,8 +684,133 @@ describe("validatorDefinitionSchema", () => {
     { type: "conflict_resolved" },
     { type: "conflict_ready_to_stage" },
     { type: "branches_merged" },
+    { type: "branch_squash_merged" },
   ])("rejects %j", (definition) => {
     expect(validatorDefinitionSchema.safeParse(definition).success).toBe(false);
+  });
+});
+
+describe("branch_squash_merged", () => {
+  const make = (
+    id: string,
+    parents: CommitState[],
+    changedBlobs: Record<string, string | null>,
+  ): CommitState => ({
+    ...commit(id, id.repeat(40)),
+    parents: parents.map((parent) => parent.oid),
+    changedPaths: Object.keys(changedBlobs),
+    changedBlobs,
+  });
+  // feature: A ← B (new a.js, draft b.js) ← C (final b.js, deletes old.js);  main: A ← D
+  const A = make("a", [], { "README.md": "r1", "old.js": "o1", "shared.js": "s1" });
+  const B = make("b", [A], { "a.js": "a1", "b.js": "b-draft" });
+  const C = make("c", [B], { "b.js": "b1", "old.js": null });
+  const D = make("d", [A], { "README.md": "r2" });
+  const squash = { "a.js": "a1", "b.js": "b1", "old.js": null };
+
+  /** `allCommits` lists children before parents, as the snapshot does. */
+  const repo = (feature: CommitState, ...main: CommitState[]) => {
+    const branchOnly = [C, B].filter((c) => !main.includes(c));
+    const extra = feature === C ? [] : [feature];
+    const allCommits = [...main, ...extra, ...branchOnly, D, A];
+    return state({
+      head: main[0]?.oid ?? D.oid,
+      branches: [
+        { name: "main", oid: main[0]?.oid ?? D.oid, current: true },
+        { name: "feature", oid: feature.oid, current: false },
+      ],
+      allCommits,
+    });
+  };
+  const definition = { type: "branch_squash_merged", branch: "feature" } as const;
+  const passes = async (repository: RepositoryState) =>
+    (await check(definition, repository)).passed;
+
+  it("passes for one ordinary commit with all of the branch's changes", async () => {
+    const S = make("e", [D], squash);
+    expect(await passes(repo(C, S))).toBe(true);
+    // Later work on main does not undo it.
+    expect(await passes(repo(C, make("f", [S], { "b.js": "b2" }), S))).toBe(true);
+    expect((await check({ ...definition, into: "main" }, repo(C, S))).passed).toBe(true);
+  });
+
+  it("fails before the squash and for a partial or different one", async () => {
+    expect(await check(definition, repo(C))).toEqual({
+      passed: false,
+      reason: "No single commit on main has all of feature's changes.",
+    });
+    expect(await passes(repo(C, make("e", [D], { "a.js": "a1", "b.js": "b1" })))).toBe(false);
+    expect(await passes(repo(C, make("e", [D], { ...squash, "b.js": "other" })))).toBe(false);
+    expect((await check({ ...definition, branch: "nope" }, repo(C))).passed).toBe(false);
+  });
+
+  it("fails for a real merge and for a fast-forward", async () => {
+    const merge = make("e", [D, C], squash);
+    const result = await check(definition, repo(C, merge));
+    expect(result.passed).toBe(false);
+    expect(result.reason).toContain("was not squashed");
+    expect(await passes(repo(C, C, B))).toBe(false);
+  });
+
+  it("fails when the commits were copied one by one", async () => {
+    const pickB = make("e", [D], { "a.js": "a1", "b.js": "b-draft" });
+    const pickC = make("f", [pickB], { "b.js": "b1", "old.js": null });
+    expect(await passes(repo(C, pickC, pickB))).toBe(false);
+  });
+
+  it("fails when the commits were copied one by one, the last one touching every file", async () => {
+    const draft = make("1", [A], { "b.js": "b-draft" });
+    const final = make("2", [draft], { "a.js": "a1", "b.js": "b1" });
+    const pickDraft = make("3", [D], { "b.js": "b-draft" });
+    const pickFinal = make("4", [pickDraft], { "a.js": "a1", "b.js": "b1" });
+    const repository = state({
+      head: pickFinal.oid,
+      branches: [
+        { name: "main", oid: pickFinal.oid, current: true },
+        { name: "feature", oid: final.oid, current: false },
+      ],
+      allCommits: [pickFinal, pickDraft, final, draft, D, A],
+    });
+    expect(await passes(repository)).toBe(false);
+  });
+
+  it("accepts a squash onto a main that happened to have an intermediate version", async () => {
+    const M = make("8", [D], { "b.js": "b-draft" });
+    expect(await passes(repo(C, make("7", [M], squash), M))).toBe(true);
+  });
+
+  it("fails when the commit leaves out a file both sides changed", async () => {
+    const F = make("9", [C], { "shared.js": "s-feature" });
+    const M = make("8", [D], { "shared.js": "s-main" });
+    expect(await passes(repo(F, make("7", [M], squash), M))).toBe(false);
+  });
+
+  it("does not depend on the order of allCommits", async () => {
+    // The branch deletes x, which its base N added: at A, x does not exist either.
+    const N = make("1", [A], { "x.js": "x1" });
+    const F = make("2", [N], { "x.js": null });
+    const S = make("3", [N], { "x.js": null });
+    const repository = (allCommits: CommitState[]) =>
+      state({
+        head: S.oid,
+        branches: [
+          { name: "main", oid: S.oid, current: true },
+          { name: "feature", oid: F.oid, current: false },
+        ],
+        allCommits,
+      });
+    expect(await passes(repository([S, F, N, A]))).toBe(true);
+    // The server sorts by author date, which a cherry-pick or rebase can make older.
+    expect(await passes(repository([A, S, F, N]))).toBe(true);
+  });
+
+  it("accepts a combined version of a file both sides changed, if another is exact", async () => {
+    const F = make("9", [C], { "shared.js": "s-feature" });
+    const M = make("8", [D], { "shared.js": "s-main" });
+    const both = make("7", [M], { ...squash, "shared.js": "s-merged" });
+    expect(await passes(repo(F, both, M))).toBe(true);
+    // An unrelated edit to that file is not a squash.
+    expect(await passes(repo(F, make("7", [M], { "shared.js": "s-other" }), M))).toBe(false);
   });
 });
 

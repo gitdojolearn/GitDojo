@@ -57,6 +57,11 @@ export const validatorDefinitionSchema = z.discriminatedUnion("type", [
     into: branchName.optional(),
   }),
   z.strictObject({
+    type: z.literal("branch_squash_merged"),
+    branch: branchName,
+    into: branchName.optional(),
+  }),
+  z.strictObject({
     type: z.literal("merge_commit_exists"),
     branch: branchName.optional(),
     message: commitMessage.optional(),
