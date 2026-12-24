@@ -13,7 +13,12 @@ import { readBranches } from "./branch";
 import { readEditorRecord, toPendingEditor } from "../engine/editor-state";
 import { readRemoteTrackingBranches, readTags } from "../engine/refs";
 import { readRemotes } from "../engine/remote-store";
-import { operationKind, readMergeState, readSquashMessage } from "../engine/merge-state";
+import {
+  concludesWithCommit,
+  operationKind,
+  readMergeState,
+  readSquashMessage,
+} from "../engine/merge-state";
 import { readStashes, toStashEntry } from "../engine/stash-store";
 import { readReflog, ZERO_OID } from "../engine/reflog";
 import { readStatusEntries } from "../engine/status-matrix";
@@ -119,6 +124,15 @@ export async function readSnapshot(ctx: GitContext): Promise<GitRepositorySnapsh
     merge: merge && {
       kind: operationKind(merge),
       ...(merge.squash ? { squash: true as const } : {}),
+      ...(merge.noCommit ? { noCommit: true as const } : {}),
+      ...(merge.sequence
+        ? {
+            sequence: {
+              remaining: merge.sequence.todo.length,
+              ...(concludesWithCommit(merge) ? {} : { paused: true as const }),
+            },
+          }
+        : {}),
       ...(merge.rebase
         ? {
             rebase: {

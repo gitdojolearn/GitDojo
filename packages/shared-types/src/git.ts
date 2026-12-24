@@ -23,6 +23,7 @@ export type GitErrorCode =
   | "NO_STASH"
   | "NOT_ON_BRANCH"
   | "EMPTY_COMMIT"
+  | "EMPTY_RANGE"
   | "TAG_EXISTS"
   | "TAG_NOT_FOUND"
   | "INVALID_TAG_NAME"

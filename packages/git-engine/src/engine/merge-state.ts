@@ -123,6 +123,27 @@ export interface MergeStateRecord {
    * until the last conflict is resolved, and the next commit is an ordinary one.
    */
   squash?: true;
+  /** `git cherry-pick` / `git revert` with `-n`: changes are staged, never committed for you. */
+  noCommit?: true;
+  /** `git cherry-pick` / `git revert` of several commits (or a range): what is left to do. */
+  sequence?: SequenceRecord;
+}
+
+/** Where a `git cherry-pick` or `git revert` of several commits is. */
+export interface SequenceRecord {
+  /** HEAD before the first commit, for `--abort`. */
+  originalHead: string;
+  /** Where the sequence itself left HEAD: if it moved since, `--abort` must not rewind it. */
+  expectedHead: string;
+  /** Still to apply after the stopped commit, in order. */
+  todo: string[];
+  /**
+   * No commit is half-applied: the learner committed or reset the stopped one (`next`), or
+   * `todo[0]` could not start, e.g. because of local changes (`blocked`).
+   */
+  paused?: "next" | "blocked";
+  /** `git cherry-pick -x` */
+  recordOrigin?: true;
 }
 
 const STATE_FILE = "GITDOJO_MERGE.json";
@@ -165,10 +186,9 @@ async function removeGitFiles(ctx: GitContext, names: readonly string[]): Promis
   }
 }
 
-/** The message a squash merge left for the next commit, or `null` when there is none. */
-export async function readSquashMessage(ctx: GitContext): Promise<string | null> {
+async function readMessage(ctx: GitContext, name: string): Promise<string | null> {
   try {
-    const raw = await ctx.fs.promises.readFile(gitPath(ctx, SQUASH_FILE), { encoding: "utf8" });
+    const raw = await ctx.fs.promises.readFile(gitPath(ctx, name), { encoding: "utf8" });
     return typeof raw === "string" ? raw : new TextDecoder().decode(raw);
   } catch (error) {
     if (hasErrorCode(error, "ENOENT")) return null;
@@ -176,15 +196,64 @@ export async function readSquashMessage(ctx: GitContext): Promise<string | null>
   }
 }
 
+/** The message a squash merge left for the next commit, or `null` when there is none. */
+export function readSquashMessage(ctx: GitContext): Promise<string | null> {
+  return readMessage(ctx, SQUASH_FILE);
+}
+
+/** What the next ordinary `git commit` starts from, after `cherry-pick -n` or a squash merge. */
+export async function readPreparedMessage(ctx: GitContext): Promise<string | null> {
+  return (await readMessage(ctx, "MERGE_MSG")) ?? (await readSquashMessage(ctx));
+}
+
+export async function writePreparedMessage(ctx: GitContext, message: string): Promise<void> {
+  await ctx.fs.promises.writeFile(gitPath(ctx, "MERGE_MSG"), `${message}\n`, "utf8");
+}
+
+export async function clearPreparedMessage(ctx: GitContext): Promise<void> {
+  await removeGitFiles(ctx, ["MERGE_MSG", SQUASH_FILE]);
+}
+
+/**
+ * True when `git commit` (or `--continue`) would conclude the operation, with its message:
+ * Git has a MERGE_HEAD, REVERT_HEAD or CHERRY_PICK_HEAD, or a stopped rebase step.
+ */
+export function concludesWithCommit(state: MergeStateRecord): boolean {
+  switch (operationKind(state)) {
+    case "merge":
+      return !state.squash;
+    case "rebase":
+      return state.rebase?.current !== null;
+    case "revert":
+      return state.sequence?.paused === undefined;
+    case "cherry-pick":
+      // `cherry-pick -n` leaves no CHERRY_PICK_HEAD.
+      return state.sequence?.paused === undefined && !state.noCommit;
+  }
+}
+
+/** Git keeps no operation at all, only conflicted paths: a squash, or one `cherry-pick -n`. */
+export function hasOnlyConflicts(state: MergeStateRecord): boolean {
+  return (
+    state.squash === true ||
+    (operationKind(state) === "cherry-pick" && state.noCommit === true && !state.sequence)
+  );
+}
+
 export async function writeSquashMessage(ctx: GitContext, message: string): Promise<void> {
   await ctx.fs.promises.writeFile(gitPath(ctx, SQUASH_FILE), `${message}\n`, "utf8");
 }
 
 export async function writeMergeState(ctx: GitContext, state: MergeStateRecord): Promise<void> {
-  if (state.squash) {
-    // Once nothing is conflicted, a squash is just staged changes and a prepared message.
+  if (hasOnlyConflicts(state)) {
+    // Once nothing is conflicted, this is just staged changes and a prepared message.
     if (unresolvedConflicts(state).length === 0) await removeGitFiles(ctx, [STATE_FILE]);
     else await ctx.fs.promises.writeFile(gitPath(ctx, STATE_FILE), JSON.stringify(state), "utf8");
+    return;
+  }
+  if (state.sequence && !concludesWithCommit(state)) {
+    await removeGitFiles(ctx, ["CHERRY_PICK_HEAD", "REVERT_HEAD"]);
+    await ctx.fs.promises.writeFile(gitPath(ctx, STATE_FILE), JSON.stringify(state), "utf8");
     return;
   }
   const headFile = HEAD_FILES[operationKind(state)];
@@ -214,9 +283,9 @@ export function unresolvedConflicts(state: MergeStateRecord | null): MergeConfli
  * `git switch` during a cherry-pick.
  */
 export function operationInProgressMessage(state: MergeStateRecord): string {
-  if (state.squash) {
+  if (hasOnlyConflicts(state)) {
     return [
-      "error: Merging is not possible because you have unmerged files.",
+      `error: ${state.squash ? "Merging" : "Cherry-picking"} is not possible because you have unmerged files.`,
       "hint: Fix them up in the work tree, and then use 'git add/rm <file>'",
       "hint: as appropriate to mark resolution and make a commit.",
       "fatal: Exiting because of an unresolved conflict.",

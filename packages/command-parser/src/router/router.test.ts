@@ -537,6 +537,30 @@ describe("command router", () => {
       expect((await run("git cherry-pick HEAD~1")).output).toMatch(/\] Second\n Date: /);
     });
 
+    it("cherry-picks and reverts several commits and ranges", async () => {
+      await run("git add .");
+      await run('git commit -m "Second"');
+      const reverted = await run("git revert HEAD~1..HEAD");
+      expect(reverted.output).toMatch(/Revert "Second"/);
+      expect((await run("git revert --no-commit HEAD HEAD~1")).ok).toBe(true);
+      expect((await run("git revert --abort")).ok).toBe(true);
+      expect((await run("git cherry-pick HEAD..HEAD")).errorCode).toBe("EMPTY_RANGE");
+      expect((await run("git cherry-pick -x HEAD~1")).ok).toBe(true);
+      expect((await run("git log -1")).output).toContain("(cherry picked from commit ");
+      expect((await run("git revert -x HEAD")).ok).toBe(false);
+    });
+
+    it("refuses options and commits next to --continue, --skip and --abort", async () => {
+      expect((await run("git cherry-pick -n --abort")).output).toBe(
+        "fatal: cherry-pick: --no-commit cannot be used with --abort",
+      );
+      expect((await run("git cherry-pick -x --continue")).output).toBe(
+        "fatal: cherry-pick: -x cannot be used with --continue",
+      );
+      expect((await run("git revert --skip HEAD")).output).toMatch(/^usage: git revert /);
+      expect((await run("git cherry-pick")).output).toMatch(/^usage: git cherry-pick /);
+    });
+
     it("rebases, and opens the editor for interactive rebases", async () => {
       // Local changes block a rebase, interactive or not.
       expect((await run("git rebase -i main")).errorCode).toBe("LOCAL_CHANGES");

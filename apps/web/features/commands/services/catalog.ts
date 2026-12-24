@@ -100,7 +100,8 @@ export const COMMAND_INFO: Readonly<Record<string, CommandInfo>> = {
   },
   "cherry-pick": {
     category: "Branches",
-    areas: { workingTree: "always", staging: "always", repository: "always" },
+    areas: { workingTree: "always", staging: "always", repository: "sometimes" },
+    note: "Several commits are applied one by one, oldest first for a range (a..b). -n stages the changes without committing.",
   },
   log: { category: "History", areas: {}, note: READ_ONLY },
   show: { category: "History", areas: {}, note: READ_ONLY },
@@ -133,8 +134,8 @@ export const COMMAND_INFO: Readonly<Record<string, CommandInfo>> = {
   },
   revert: {
     category: "Undo",
-    areas: { workingTree: "always", staging: "always", repository: "always" },
-    note: "Adds a new commit that undoes an old one, so shared history is never rewritten.",
+    areas: { workingTree: "always", staging: "always", repository: "sometimes" },
+    note: "Adds a new commit for each one it undoes (newest first for a range, a..b), so shared history is never rewritten. -n stages the changes without committing.",
   },
   stash: {
     category: "Undo",

@@ -7,6 +7,7 @@ export { formatGitDate } from "./commands/log";
 export { isValidBranchName } from "./commands/branch";
 export { MISSING_BRANCH_ARGUMENT } from "./commands/switch";
 export { MERGE_USAGE } from "./commands/merge";
+export { PICK_USAGE } from "./commands/pick";
 export { REBASE_USAGE } from "./commands/rebase";
 export { TAG_USAGE, isValidTagName } from "./commands/tag";
 export { RESTORE_USAGE } from "./commands/restore";

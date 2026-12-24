@@ -50,6 +50,41 @@ describe("ConflictBanner", () => {
     expect(screen.getByRole("status")).toHaveTextContent(`Run ${command} to finish.`);
   });
 
+  it("counts the commits after a conflict, and finishes cherry-pick -n with a commit", () => {
+    const { unmount } = show(
+      { kind: "cherry-pick", branch: "x", oid: "a", sequence: { remaining: 2 } },
+      false,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("2 more commits after this one.");
+    unmount();
+    show({ kind: "cherry-pick", branch: "x", oid: "a", noCommit: true }, true);
+    expect(screen.getByRole("status")).toHaveTextContent("Run git commit to finish.");
+  });
+
+  it.each([
+    [
+      { kind: "cherry-pick", branch: "x", oid: "a", sequence: { remaining: 1, paused: true } },
+      "1 more commit to go. Run git cherry-pick --continue to go on, or git cherry-pick --abort",
+    ],
+    [
+      { kind: "revert", branch: "x", oid: "a", sequence: { remaining: 1 } },
+      "Its changes are already here. Run git revert --skip to go on",
+    ],
+    [
+      { kind: "revert", branch: "x", oid: "a", noCommit: true },
+      "Run git commit to finish, or git revert --abort to cancel.",
+    ],
+  ] as const)("says how to go on without conflicts: %j", (merge, text) => {
+    useRepositoryStore.getState().setRepositoryState({
+      ...EMPTY_REPOSITORY_STATE,
+      initialized: true,
+      currentBranch: "main",
+      merge,
+    });
+    render(<ConflictBanner />);
+    expect(screen.getByRole("status")).toHaveTextContent(text);
+  });
+
   it("describes a conflicted squash", () => {
     show({ kind: "merge", branch: "feature/login", oid: "a", squash: true }, false);
     expect(screen.getByRole("alert")).toHaveTextContent("Squashing feature/login into main.");

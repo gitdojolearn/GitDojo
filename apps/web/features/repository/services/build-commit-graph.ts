@@ -44,6 +44,8 @@ export interface CommitNodeData extends Record<string, unknown> {
   railWidth: number;
   /** Has more than one parent. */
   isMerge: boolean;
+  /** The cherry-pick or revert in progress stopped at this commit. */
+  applying: "cherry-pick" | "revert" | null;
 }
 
 export type CommitFlowNode = Node<CommitNodeData, "commit">;
@@ -106,6 +108,12 @@ export function buildCommitGraph(
     return { ...ghost, fromY: ghost.from === undefined ? 0 : (offset(ghost.from, oid) ?? 0) };
   };
 
+  const operation = state.merge;
+  const applyingKind =
+    operation?.kind === "cherry-pick" || operation?.kind === "revert" ? operation.kind : null;
+  // Between two commits of a sequence, none is being applied.
+  const applyingOid = operation?.sequence?.paused ? null : (operation?.oid ?? null);
+
   const nodes: CommitFlowNode[] = commits.map((commit, index) => {
     const branches = state.branches
       .filter((branch) => branch.oid === commit.oid)
@@ -140,6 +148,7 @@ export function buildCommitGraph(
         lane: laneOf(commit.oid),
         railWidth,
         isMerge: commit.parents.length > 1,
+        applying: commit.oid === applyingOid ? applyingKind : null,
       },
     };
   });

@@ -62,6 +62,7 @@ import {
   type GitDiffOptions,
   type GitDiffResult,
   type GitEditorResult,
+  type GitPickOptions,
   type GitPickResult,
   type GitRebaseResult,
   type GitReflogResult,
@@ -236,12 +237,18 @@ export class IsomorphicGitEngine implements GitEngine {
     return mutating(this.ctx, () => runReset(this.ctx, options));
   }
 
-  revert(commit: string): Promise<GitPickResult> {
-    return mutating(this.ctx, () => runPick(this.ctx, "revert", commit));
+  revert(
+    commits: string | readonly string[],
+    options?: Pick<GitPickOptions, "noCommit">,
+  ): Promise<GitPickResult> {
+    return mutating(this.ctx, () => runPick(this.ctx, "revert", [commits].flat(), options));
   }
 
-  cherryPick(commit: string): Promise<GitPickResult> {
-    return mutating(this.ctx, () => runPick(this.ctx, "cherry-pick", commit));
+  cherryPick(
+    commits: string | readonly string[],
+    options?: GitPickOptions,
+  ): Promise<GitPickResult> {
+    return mutating(this.ctx, () => runPick(this.ctx, "cherry-pick", [commits].flat(), options));
   }
 
   sequencer(
