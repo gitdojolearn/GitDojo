@@ -20,9 +20,9 @@
     "@gitdojo/config": "workspace:*",
     "@gitdojo/git-engine": "workspace:*",
     "@gitdojo/repository-state": "workspace:*",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "eslint": "9.39.5",
-    "fake-indexeddb": "6.2.8",
+    "fake-indexeddb": "6.2.9",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
   }
