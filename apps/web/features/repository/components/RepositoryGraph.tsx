@@ -177,7 +177,7 @@ export function RepositoryGraph({ details = true, scrollable = false }: Reposito
             onNodeClick={(_event, node) => {
               selectCommit(node.id === selectedOid ? null : node.id);
             }}
-            colorMode={theme}
+            forceColorMode={theme}
             fitView={!long}
             fitViewOptions={FIT_VIEW_OPTIONS}
             minZoom={0.4}

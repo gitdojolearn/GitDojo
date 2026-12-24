@@ -42,9 +42,9 @@ describe("CertificateNameForm", () => {
     await user.type(givenName, "王");
     expect(screen.getByRole("alert")).toHaveTextContent("“王”");
     await user.click(screen.getByRole("button", { name: "Save certificate name" }));
-    await waitFor(() =>
-      expect(screen.getByRole("status")).toHaveTextContent("Certificate name saved"),
-    );
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent("Certificate name saved");
+    });
     expect(fetch).toHaveBeenLastCalledWith(
       "/api/account/certificate-name",
       expect.objectContaining({ method: "PUT" }),

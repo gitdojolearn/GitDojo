@@ -34,9 +34,7 @@ export function classifyStatusRow([path, head, workdir, stage]: StatusRow): GitS
 
 export async function readStatusEntries(ctx: GitContext): Promise<GitStatusEntry[]> {
   const matrix = await git.statusMatrix({ fs: ctx.fs, dir: ctx.dir });
-  return matrix
-    .map((row) => classifyStatusRow(row as StatusRow))
-    .sort((a, b) => a.path.localeCompare(b.path));
+  return matrix.map((row) => classifyStatusRow(row)).sort((a, b) => a.path.localeCompare(b.path));
 }
 
 export function hasStagedChanges(entries: GitStatusEntry[]): boolean {
