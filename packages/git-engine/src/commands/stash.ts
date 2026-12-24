@@ -96,9 +96,6 @@ export async function runStashPush(
     ),
   );
 
-  // Git resets to HEAD here, which forgets the message a squash merge prepared.
-  await clearMergeState(ctx);
-
   const branch = await currentBranch(ctx);
   const where = branch ?? "(no branch)";
   const record: Omit<StashRecord, "oid"> = {
@@ -112,6 +109,9 @@ export async function runStashPush(
   };
   const stashes = [{ ...record, oid: await stashOid(record) }, ...(await readStashes(ctx))];
   await writeStashes(ctx, stashes);
+  // Git resets to HEAD, which forgets the message a squash merge prepared. Only once the work is
+  // safely stashed: a failure here must not lose it.
+  await clearMergeState(ctx);
   return success(`Saved working directory and index state ${record.message}`, {
     stashes: stashes.map(toStashEntry),
   });

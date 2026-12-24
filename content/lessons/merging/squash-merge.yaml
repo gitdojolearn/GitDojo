@@ -39,7 +39,7 @@ content:
           - "`git branch -d` deletes the branch without complaint"
       - title: git merge --squash
         items:
-          - Adds one new commit with all of the changes
+          - Stages all of the changes, for you to commit as one
           - Records nothing about the branch
           - "`git branch -d` refuses, because the branch's own commits are not on `main`"
 

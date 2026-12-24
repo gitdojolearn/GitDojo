@@ -450,17 +450,21 @@ describe("merge --squash", () => {
     expect((await ws.git.snapshot()).commits[0]?.parents).toEqual([before.head]);
   });
 
-  it("is undone by reset --hard, including a file only their side has", async () => {
+  it.each([
+    ["", {}],
+    [" even when it is ignored", { ".gitignore": "README.md\n" }],
+  ])("is undone by reset --hard, including a file only their side has%s", async (_name, extra) => {
     const ws = await setup();
     await ws.git.switchBranch("feature/login");
     await commit(ws, "Edit README", { "README.md": "# Theirs\n" });
     await ws.git.switchBranch("main");
     await ws.git.rm(["README.md"]);
-    await ws.git.commit({ message: "Remove README" });
+    await commit(ws, "Remove README", extra);
     const before = await ws.git.snapshot();
     expect((await ws.git.merge("feature/login", { squash: true })).ok).toBe(false);
     expect(await ws.files.exists(ws.workspaceId, "README.md")).toBe(true);
     await ws.git.reset({ mode: "hard" });
+    expect(await ws.files.exists(ws.workspaceId, "README.md")).toBe(false);
     const after = await ws.git.snapshot();
     expect({ ...after, reflog: [] }).toEqual({ ...before, reflog: [] });
   });

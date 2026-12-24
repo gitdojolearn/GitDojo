@@ -758,6 +758,52 @@ describe("branch_squash_merged", () => {
     expect(await passes(repo(C, pickC, pickB))).toBe(false);
   });
 
+  it("fails when the commits were copied one by one, the last one touching every file", async () => {
+    const draft = make("1", [A], { "b.js": "b-draft" });
+    const final = make("2", [draft], { "a.js": "a1", "b.js": "b1" });
+    const pickDraft = make("3", [D], { "b.js": "b-draft" });
+    const pickFinal = make("4", [pickDraft], { "a.js": "a1", "b.js": "b1" });
+    const repository = state({
+      head: pickFinal.oid,
+      branches: [
+        { name: "main", oid: pickFinal.oid, current: true },
+        { name: "feature", oid: final.oid, current: false },
+      ],
+      allCommits: [pickFinal, pickDraft, final, draft, D, A],
+    });
+    expect(await passes(repository)).toBe(false);
+  });
+
+  it("accepts a squash onto a main that happened to have an intermediate version", async () => {
+    const M = make("8", [D], { "b.js": "b-draft" });
+    expect(await passes(repo(C, make("7", [M], squash), M))).toBe(true);
+  });
+
+  it("fails when the commit leaves out a file both sides changed", async () => {
+    const F = make("9", [C], { "shared.js": "s-feature" });
+    const M = make("8", [D], { "shared.js": "s-main" });
+    expect(await passes(repo(F, make("7", [M], squash), M))).toBe(false);
+  });
+
+  it("does not depend on the order of allCommits", async () => {
+    // The branch deletes x, which its base N added: at A, x does not exist either.
+    const N = make("1", [A], { "x.js": "x1" });
+    const F = make("2", [N], { "x.js": null });
+    const S = make("3", [N], { "x.js": null });
+    const repository = (allCommits: CommitState[]) =>
+      state({
+        head: S.oid,
+        branches: [
+          { name: "main", oid: S.oid, current: true },
+          { name: "feature", oid: F.oid, current: false },
+        ],
+        allCommits,
+      });
+    expect(await passes(repository([S, F, N, A]))).toBe(true);
+    // The server sorts by author date, which a cherry-pick or rebase can make older.
+    expect(await passes(repository([A, S, F, N]))).toBe(true);
+  });
+
   it("accepts a combined version of a file both sides changed, if another is exact", async () => {
     const F = make("9", [C], { "shared.js": "s-feature" });
     const M = make("8", [D], { "shared.js": "s-main" });

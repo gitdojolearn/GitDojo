@@ -53,7 +53,10 @@ export async function forceCheckout(
   const status = new Map((await readStatusEntries(ctx)).map((entry) => [entry.path, entry]));
   const changed = [...tracked].filter(
     (path) =>
-      index.get(path) !== targetTree.get(path) || (status.get(path)?.unstaged ?? null) !== null,
+      // An ignored file has no status entry, so conflicted paths are always included.
+      conflicted.includes(path) ||
+      index.get(path) !== targetTree.get(path) ||
+      (status.get(path)?.unstaged ?? null) !== null,
   );
   await applyWorkingTreeUpdates(
     ctx,

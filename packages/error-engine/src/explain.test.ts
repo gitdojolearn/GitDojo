@@ -150,6 +150,15 @@ describe("explainCommand", () => {
     expect((await run("git merge --squash other"))?.hints?.[2]).toBe(
       "Then finish with `git commit` (or give up with `git reset --hard`).",
     );
+    for (const command of ["git restore README.md", "git checkout -- README.md"]) {
+      const unmerged = await run(command);
+      expect(unmerged?.code).toBe("UNMERGED_PATH");
+      expect(unmerged?.hints?.[0]).toContain("`git reset --hard`");
+      expect(unmerged?.hints?.[0]).not.toContain("--abort");
+    }
+    await run("git reset --hard");
+    await run("git merge other");
+    expect((await run("git restore README.md"))?.hints?.[0]).toContain("`git merge --abort`");
   });
 
   it("notices a detached HEAD and commits left behind", async () => {

@@ -78,10 +78,11 @@ validator:
 `branch_points_to_commit` (`sameAs`) or `merge_commit_exists` to require one or the other.
 `branch_squash_merged` is the counterpart for `git merge --squash`: it never passes together with
 `branches_merged`. It compares file content (`CommitState.changedBlobs`), so any way of making that
-one commit counts, while cherry-picking the branch's commits one by one does not. If `into` had
-also changed one of the files, that file's combined text is not checked, but at least one file must
-be exactly the branch's version; a branch whose every file was combined by hand does not pass. A
-second squash of a branch that kept growing does not pass either, since no single commit has it all.
+one commit counts, while cherry-picking the branch's commits one by one does not. The commit must
+change every file the branch changed. If `into` had also changed one of them, that file's combined
+text is not checked, but at least one file must be exactly the branch's version. So a squash does
+not pass if every file was combined by hand, if a conflict was resolved by keeping `into`'s version
+of a file unchanged, or if it is a second squash of a branch that kept growing.
 `merge_completed` needs a merge commit, so a fast-forward does not count. Conflict validators
 describe the operation in progress (a merge, or a revert, cherry-pick or rebase step stopped for
 conflicts): once it is committed they stop passing, which is fine because progress is sticky.

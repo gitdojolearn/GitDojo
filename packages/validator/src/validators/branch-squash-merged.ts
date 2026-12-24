@@ -1,4 +1,4 @@
-import { type RepositoryState } from "@gitdojo/shared-types";
+import { type CommitState, type RepositoryState } from "@gitdojo/shared-types";
 import { type ValidatorHandler, type ValidatorOfType } from "../types";
 import { findBranch, reachableFrom, tipOf } from "./branches";
 
@@ -14,14 +14,25 @@ function filesAt(repository: RepositoryState, oid: string | undefined): Map<stri
   return files;
 }
 
+/** `git cherry-pick` keeps the message; without conflicts it usually keeps the content too. */
+function isCopyOf(copy: CommitState, original: CommitState): boolean {
+  const paths = original.changedPaths;
+  return (
+    copy.changedPaths.length === paths.length &&
+    paths.every((path) => copy.changedPaths.includes(path)) &&
+    (copy.message === original.message ||
+      paths.every((path) => copy.changedBlobs?.[path] === original.changedBlobs?.[path]))
+  );
+}
+
 /**
  * Passes when one single-parent commit on `into` holds everything `branch` changed since the two
  * split, while `branch` itself is not part of `into`'s history: what `git merge --squash` and
  * `git commit` leave behind.
  *
- * Files that `into` had changed too were combined, so their text may match neither side; at least
- * one file must be exactly the branch's version. Bringing the branch's commits over one by one
- * (cherry-picks) does not count: no single commit has the whole change.
+ * The commit must change every file the branch changed. Files that `into` had changed too were
+ * combined, so their text may match neither side; at least one file must be exactly the branch's
+ * version. Bringing the branch's commits over one by one (cherry-picks) does not count.
  */
 export const branchSquashMerged: ValidatorHandler<ValidatorOfType<"branch_squash_merged">> = (
   { branch, into },
@@ -39,28 +50,31 @@ export const branchSquashMerged: ValidatorHandler<ValidatorOfType<"branch_squash
   }
 
   const onBranch = reachableFrom(repository, source.oid);
-  // Children come before parents, so the first shared commit is where the branches split.
-  const base = repository.allCommits.find(({ oid }) => onTarget.has(oid) && onBranch.has(oid));
+  // Where the branches split: the shared commit that no other shared commit builds on.
+  const shared = repository.allCommits.filter(({ oid }) => onTarget.has(oid) && onBranch.has(oid));
+  const inherited = new Set(shared.flatMap((commit) => commit.parents));
+  const base = shared.find(({ oid }) => !inherited.has(oid));
   const before = filesAt(repository, base?.oid);
   const after = filesAt(repository, source.oid);
   const blobIn = (files: Map<string, string | null>, path: string) => files.get(path) ?? null;
   const changed = [...after.keys()].filter((path) => blobIn(after, path) !== blobIn(before, path));
 
   const own = repository.allCommits.filter(({ oid }) => onBranch.has(oid) && !onTarget.has(oid));
-  const squashed = repository.allCommits.some((commit) => {
-    if (!onTarget.has(commit.oid) || onBranch.has(commit.oid)) return false;
-    if (commit.parents.length !== 1) return false;
-    const parent = filesAt(repository, commit.parents[0]);
+  const landed = repository.allCommits.filter(({ oid }) => onTarget.has(oid) && !onBranch.has(oid));
+  const copies = landed.filter((commit) => own.some((original) => isCopyOf(commit, original)));
+  const squashed = landed.some((commit) => {
+    const [parentOid] = commit.parents;
+    if (parentOid === undefined || commit.parents.length !== 1) return false;
+    if (!changed.every((path) => commit.changedPaths.includes(path))) return false;
+    const earlier = reachableFrom(repository, parentOid);
+    if (copies.some(({ oid }) => earlier.has(oid))) return false;
+    const parent = filesAt(repository, parentOid);
     const result = filesAt(repository, commit.oid);
     const exact = (path: string) => blobIn(result, path) === blobIn(after, path);
     return (
-      changed.some((path) => commit.changedPaths.includes(path) && exact(path)) &&
-      changed.every((path) => {
-        const previous = blobIn(parent, path);
-        if (previous === blobIn(before, path)) return exact(path);
-        // Changed on this side as well, unless part of the branch had already been brought over.
-        return !own.some(({ changedBlobs }) => changedBlobs?.[path] === previous);
-      })
+      changed.some(exact) &&
+      // A file that differs from the branch's version must have been changed on this side as well.
+      changed.every((path) => exact(path) || blobIn(parent, path) !== blobIn(before, path))
     );
   });
   return squashed

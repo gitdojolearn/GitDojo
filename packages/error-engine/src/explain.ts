@@ -744,13 +744,15 @@ const EXPLANATIONS: Record<EducationalCode, (ctx: Context) => Explanation> = {
     learnMore: LEARN.cherryPick,
   }),
 
-  UNMERGED_PATH: ({ input }) => ({
+  UNMERGED_PATH: ({ input, repository }) => ({
     title: "That file is still in conflict",
     explanation:
       'While a file is in conflict Git does not know which version is "the" version, so it cannot restore it.',
     concept: "merge-conflicts",
     hints: [
-      `Resolve \`${quoted(input.output) ?? "the file"}\` and \`git add\` it, or abort the whole operation (e.g. \`git merge --abort\`).`,
+      repository?.merge?.squash === true
+        ? `Resolve \`${quoted(input.output) ?? "the file"}\` and \`git add\` it, or back out of the squash with \`git reset --hard\` (it discards every uncommitted change to tracked files).`
+        : `Resolve \`${quoted(input.output) ?? "the file"}\` and \`git add\` it, or abort the whole operation (e.g. \`git merge --abort\`).`,
     ],
     learnMore: LEARN.markers,
   }),

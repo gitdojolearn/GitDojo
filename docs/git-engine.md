@@ -115,43 +115,43 @@ kept in `cause` for debugging and is never rendered.
 
 ### Error codes
 
-| Code                    | When                                                                | Output                                                                 |
-| ----------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `NOT_A_REPOSITORY`      | Any command except `init` before `git init`                         | `fatal: not a git repository (or any of the parent directories): .git` |
-| `NOTHING_TO_COMMIT`     | `commit` with nothing staged                                        | The `git status` report, e.g. `nothing to commit, working tree clean`  |
-| `NO_COMMITS`            | `log` on an unborn branch                                           | `fatal: your current branch 'main' does not have any commits yet`      |
-| `FILE_NOT_FOUND`        | `add` with a pathspec that matches nothing                          | `fatal: pathspec 'x' did not match any files`                          |
-| `INVALID_ARGUMENT`      | Empty commit message, no pathspec, path outside repo                | e.g. `error: commit message is required`                               |
-| `INVALID_BRANCH_NAME`   | A name Git's `check-ref-format` rules reject                        | `fatal: 'a..b' is not a valid branch name`                             |
-| `BRANCH_EXISTS`         | Creating a branch that exists (or clashes with `x/y`)               | `fatal: a branch named 'main' already exists`                          |
-| `BRANCH_NOT_FOUND`      | Switching to a branch that does not exist                           | `fatal: invalid reference: x`                                          |
-| `CHECKOUT_CONFLICT`     | Switching or merging would overwrite uncommitted work               | Git's `Your local changes ... would be overwritten by ...` report      |
-| `MERGE_CONFLICT`        | `merge` stopped with conflicts (`data.type: "conflict"`)            | `CONFLICT (content): Merge conflict in x` and the failure summary      |
-| `MERGE_IN_PROGRESS`     | `merge` or `switch` while a merge is unfinished                     | `fatal: You have not concluded your merge (MERGE_HEAD exists).`        |
-| `UNRESOLVED_CONFLICTS`  | `commit` while conflicts remain                                     | `error: Committing is not possible because you have unmerged files.`   |
-| `NO_MERGE`              | `merge --abort` / `--continue` with no merge in progress            | `fatal: There is no merge to abort (MERGE_HEAD missing).`              |
-| `NOT_FAST_FORWARD`      | `merge --ff-only` when the branches have diverged                   | `fatal: Not possible to fast-forward, aborting.`                       |
-| `INVALID_REVISION`      | A commit-ish that names no commit                                   | e.g. `fatal: bad revision 'x'`, `fatal: invalid reference: x`          |
-| `BRANCH_CHECKED_OUT`    | `branch -d` on the current branch                                   | `error: cannot delete branch 'main' used by worktree at ...`           |
-| `BRANCH_NOT_MERGED`     | `branch -d` on a branch with unmerged commits                       | `error: the branch 'x' is not fully merged.`                           |
-| `OPERATION_IN_PROGRESS` | Starting a revert, cherry-pick, rebase... mid-operation             | e.g. `error: a cherry-pick is already in progress`                     |
-| `NO_OPERATION`          | `--continue` / `--abort` with nothing in progress                   | e.g. `fatal: No rebase in progress?`                                   |
-| `LOCAL_CHANGES`         | Uncommitted work in the way (pick, stash apply, rebase)             | e.g. `error: your local changes would be overwritten by revert.`       |
-| `UNMERGED_PATH`         | `restore` on a file that is still in conflict                       | `error: path 'x' is unmerged`                                          |
-| `NO_STASH`              | `stash apply/pop/drop/show` with no or a bad entry                  | `No stash entries found.`                                              |
-| `NOT_ON_BRANCH`         | `rebase` on a detached HEAD                                         | `fatal: You are not currently on a branch.`                            |
-| `EMPTY_COMMIT`          | A cherry-pick or revert that would change nothing                   | `nothing to commit, working tree clean` and why                        |
-| `TAG_EXISTS`            | `tag <name>` when the tag exists                                    | `fatal: tag 'v1.0' already exists`                                     |
-| `TAG_NOT_FOUND`         | `tag -d` on an unknown tag                                          | `error: tag 'v1.0' not found.`                                         |
-| `INVALID_TAG_NAME`      | A tag name `check-ref-format` rejects                               | `fatal: 'a..b' is not a valid tag name.`                               |
-| `REMOTE_NOT_FOUND`      | `fetch` / `pull` / `push` to a remote that does not exist           | `fatal: 'x' does not appear to be a git repository`                    |
-| `NO_UPSTREAM`           | `push` / `pull` with no arguments on a branch with no upstream      | `fatal: The current branch x has no upstream branch.`                  |
-| `PUSH_REJECTED`         | A push that is not a fast-forward of the remote branch              | ` ! [rejected] main -> main (fetch first)` and Git's hints             |
-| `DIVERGENT_BRANCHES`    | `pull` with no `--rebase` / `--no-rebase` when both moved on        | `fatal: Need to specify how to reconcile divergent branches.`          |
-| `EDITOR_OPEN`           | Anything that changes the repository while Git waits for the editor | `error: Git is waiting for you to close the editor (...)`              |
-| `INVALID_TODO`          | An interactive rebase todo list Git cannot run                      | e.g. `error: invalid line 2: frob abc1234`                             |
-| `CONFIG_NOT_SET`        | `config <name>` or `--unset` for a setting with no value            | Nothing, as in Git                                                     |
-| `UNKNOWN`               | Unexpected internal failure                                         | Generic message                                                        |
+| Code                    | When                                                                | Output                                                                                                |
+| ----------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `NOT_A_REPOSITORY`      | Any command except `init` before `git init`                         | `fatal: not a git repository (or any of the parent directories): .git`                                |
+| `NOTHING_TO_COMMIT`     | `commit` with nothing staged                                        | The `git status` report, e.g. `nothing to commit, working tree clean`                                 |
+| `NO_COMMITS`            | `log` on an unborn branch                                           | `fatal: your current branch 'main' does not have any commits yet`                                     |
+| `FILE_NOT_FOUND`        | `add` with a pathspec that matches nothing                          | `fatal: pathspec 'x' did not match any files`                                                         |
+| `INVALID_ARGUMENT`      | Empty commit message, no pathspec, path outside repo                | e.g. `error: commit message is required`                                                              |
+| `INVALID_BRANCH_NAME`   | A name Git's `check-ref-format` rules reject                        | `fatal: 'a..b' is not a valid branch name`                                                            |
+| `BRANCH_EXISTS`         | Creating a branch that exists (or clashes with `x/y`)               | `fatal: a branch named 'main' already exists`                                                         |
+| `BRANCH_NOT_FOUND`      | Switching to a branch that does not exist                           | `fatal: invalid reference: x`                                                                         |
+| `CHECKOUT_CONFLICT`     | Switching or merging would overwrite uncommitted work               | Git's `Your local changes ... would be overwritten by ...` report                                     |
+| `MERGE_CONFLICT`        | `merge` stopped with conflicts (`data.type: "conflict"`)            | `CONFLICT (content): Merge conflict in x` and the failure summary                                     |
+| `MERGE_IN_PROGRESS`     | `merge` or `switch` while a merge is unfinished                     | `fatal: You have not concluded your merge (MERGE_HEAD exists).`                                       |
+| `UNRESOLVED_CONFLICTS`  | `commit` while conflicts remain                                     | `error: Committing is not possible because you have unmerged files.`                                  |
+| `NO_MERGE`              | `merge --abort` / `--continue` with no merge in progress            | `fatal: There is no merge to abort (MERGE_HEAD missing).`, or `no merge in progress` for `--continue` |
+| `NOT_FAST_FORWARD`      | `merge --ff-only` when the branches have diverged                   | `fatal: Not possible to fast-forward, aborting.`                                                      |
+| `INVALID_REVISION`      | A commit-ish that names no commit                                   | e.g. `fatal: bad revision 'x'`, `fatal: invalid reference: x`                                         |
+| `BRANCH_CHECKED_OUT`    | `branch -d` on the current branch                                   | `error: cannot delete branch 'main' used by worktree at ...`                                          |
+| `BRANCH_NOT_MERGED`     | `branch -d` on a branch with unmerged commits                       | `error: the branch 'x' is not fully merged.`                                                          |
+| `OPERATION_IN_PROGRESS` | Starting a revert, cherry-pick, rebase... mid-operation             | e.g. `error: a cherry-pick is already in progress`                                                    |
+| `NO_OPERATION`          | `--continue` / `--abort` with nothing in progress                   | e.g. `fatal: No rebase in progress?`                                                                  |
+| `LOCAL_CHANGES`         | Uncommitted work in the way (pick, stash apply, rebase)             | e.g. `error: your local changes would be overwritten by revert.`                                      |
+| `UNMERGED_PATH`         | `restore` on a file that is still in conflict                       | `error: path 'x' is unmerged`                                                                         |
+| `NO_STASH`              | `stash apply/pop/drop/show` with no or a bad entry                  | `No stash entries found.`                                                                             |
+| `NOT_ON_BRANCH`         | `rebase` on a detached HEAD                                         | `fatal: You are not currently on a branch.`                                                           |
+| `EMPTY_COMMIT`          | A cherry-pick or revert that would change nothing                   | `nothing to commit, working tree clean` and why                                                       |
+| `TAG_EXISTS`            | `tag <name>` when the tag exists                                    | `fatal: tag 'v1.0' already exists`                                                                    |
+| `TAG_NOT_FOUND`         | `tag -d` on an unknown tag                                          | `error: tag 'v1.0' not found.`                                                                        |
+| `INVALID_TAG_NAME`      | A tag name `check-ref-format` rejects                               | `fatal: 'a..b' is not a valid tag name.`                                                              |
+| `REMOTE_NOT_FOUND`      | `fetch` / `pull` / `push` to a remote that does not exist           | `fatal: 'x' does not appear to be a git repository`                                                   |
+| `NO_UPSTREAM`           | `push` / `pull` with no arguments on a branch with no upstream      | `fatal: The current branch x has no upstream branch.`                                                 |
+| `PUSH_REJECTED`         | A push that is not a fast-forward of the remote branch              | ` ! [rejected] main -> main (fetch first)` and Git's hints                                            |
+| `DIVERGENT_BRANCHES`    | `pull` with no `--rebase` / `--no-rebase` when both moved on        | `fatal: Need to specify how to reconcile divergent branches.`                                         |
+| `EDITOR_OPEN`           | Anything that changes the repository while Git waits for the editor | `error: Git is waiting for you to close the editor (...)`                                             |
+| `INVALID_TODO`          | An interactive rebase todo list Git cannot run                      | e.g. `error: invalid line 2: frob abc1234`                                                            |
+| `CONFIG_NOT_SET`        | `config <name>` or `--unset` for a setting with no value            | Nothing, as in Git                                                                                    |
+| `UNKNOWN`               | Unexpected internal failure                                         | Generic message                                                                                       |
 
 ### Behavior notes
 

@@ -91,7 +91,7 @@ export const COMMAND_INFO: Readonly<Record<string, CommandInfo>> = {
   merge: {
     category: "Branches",
     areas: { workingTree: "always", staging: "always", repository: "sometimes" },
-    note: "--squash and --no-commit stop before committing: the changes are staged and git commit records them.",
+    note: "--squash and --no-commit stage the result for git commit to record. --no-commit still fast-forwards when it can; add --no-ff to always stop.",
   },
   rebase: {
     category: "Branches",
