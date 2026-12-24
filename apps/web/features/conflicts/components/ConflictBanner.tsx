@@ -14,6 +14,11 @@ const FINISH: Record<MergeState["kind"], string> = {
   rebase: "git rebase --continue",
 };
 
+function finishCommand(merge: MergeState): string {
+  // `git cherry-pick -n` leaves the commit to the learner, so `--continue` has none to make.
+  return merge.kind === "cherry-pick" && merge.noCommit ? "git commit" : FINISH[merge.kind];
+}
+
 /** What is happening, in a few words: "Merging feature into main", "Reverting abc1234 (...)"... */
 function describeOperation(merge: MergeState, branch: string | null) {
   const target = <span className="font-mono text-fg">{branch ?? "HEAD"}</span>;
@@ -77,6 +82,47 @@ function ReadyToCommitBanner({
   );
 }
 
+function commitsLeft(count: number): string {
+  return `${String(count)} more commit${count === 1 ? "" : "s"}`;
+}
+
+/** A cherry-pick or revert in progress with nothing to resolve. */
+function PickBanner({
+  merge,
+  branch,
+  className,
+}: {
+  merge: MergeState;
+  branch: string | null;
+  className?: string;
+}) {
+  const command = (option: string) => (
+    <code className="gd-code">{`git ${merge.kind} --${option}`}</code>
+  );
+  const name = merge.kind === "revert" ? "Revert" : "Cherry-pick";
+  if (!merge.sequence) {
+    return (
+      <ReadyToCommitBanner title={`${name} not committed yet`} className={className}>
+        Run <code className="gd-code">git commit</code> to finish, or {command("abort")} to cancel.
+      </ReadyToCommitBanner>
+    );
+  }
+  if (merge.sequence.paused) {
+    return (
+      <ReadyToCommitBanner title={`${name} in progress`} className={className}>
+        {commitsLeft(merge.sequence.remaining)} to go. Run {command("continue")} to go on, or{" "}
+        {command("abort")} to stop.
+      </ReadyToCommitBanner>
+    );
+  }
+  return (
+    <ReadyToCommitBanner title={`${name}: nothing to change`} className={className}>
+      {describeOperation(merge, branch)} Its changes are already here. Run {command("skip")} to go
+      on, or {command("abort")} to undo the whole sequence.
+    </ReadyToCommitBanner>
+  );
+}
+
 /**
  * Shown while a merge (or a revert, cherry-pick or rebase step) is stopped for conflicts. Unresolved conflicts get a clear danger state with a button
  * per file; once every conflict is resolved it turns into a reminder to commit. Merges stopped by
@@ -97,6 +143,9 @@ export function ConflictBanner({ className }: { className?: string }) {
         Run <code className="gd-code">git commit</code> to record it as one ordinary commit.
       </ReadyToCommitBanner>
     ) : null;
+  }
+  if (conflicts.length === 0 && (merge.kind === "cherry-pick" || merge.kind === "revert")) {
+    return <PickBanner merge={merge} branch={branch} className={className} />;
   }
   if (conflicts.length === 0) {
     return merge.kind === "merge" ? (
@@ -138,12 +187,15 @@ export function ConflictBanner({ className }: { className?: string }) {
       <p className="text-small text-fg-secondary">
         {done ? (
           <>
-            Run <code className="gd-code">{FINISH[merge.kind]}</code> to finish.
+            Run <code className="gd-code">{finishCommand(merge)}</code> to finish.
           </>
         ) : (
           <>
-            {describeOperation(merge, branch)} Edit{" "}
-            {unresolved.length === 1 ? "this file" : "these files"}, then{" "}
+            {describeOperation(merge, branch)}{" "}
+            {merge.sequence && merge.sequence.remaining > 0
+              ? `${commitsLeft(merge.sequence.remaining)} after this one. `
+              : null}
+            Edit {unresolved.length === 1 ? "this file" : "these files"}, then{" "}
             <code className="gd-code">git add</code> each one.
           </>
         )}

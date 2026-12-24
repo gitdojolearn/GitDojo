@@ -69,8 +69,8 @@ await git.checkoutFiles({ paths: ["a.txt"], source: "HEAD~1", separated: true })
 await git.rm(["a.txt"], { cached: true }); // `git rm [--cached] [-r] [-f] <path>`
 await git.reset({ mode: "hard", commit: "HEAD~1" }); // `git reset --hard HEAD~1`
 await git.reset({ paths: ["a.txt"] }); // `git reset a.txt` (unstage)
-await git.revert("HEAD"); // `git revert HEAD`
-await git.cherryPick("feature~1"); // `git cherry-pick feature~1`
+await git.revert(["HEAD~3..HEAD"], { noCommit: true }); // `git revert -n HEAD~3..HEAD`
+await git.cherryPick(["feature~3", "feature"], { recordOrigin: true }); // `git cherry-pick -x feature~3 feature`
 await git.sequencer("revert", "continue"); // `git revert --continue | --abort | --skip`
 await git.stashPush({ message: "wip", includeUntracked: false }); // `git stash push -m wip`
 await git.stashList(); // `git stash list`
@@ -141,6 +141,7 @@ kept in `cause` for debugging and is never rendered.
 | `NO_STASH`              | `stash apply/pop/drop/show` with no or a bad entry                  | `No stash entries found.`                                                                             |
 | `NOT_ON_BRANCH`         | `rebase` on a detached HEAD                                         | `fatal: You are not currently on a branch.`                                                           |
 | `EMPTY_COMMIT`          | A cherry-pick or revert that would change nothing                   | `nothing to commit, working tree clean` and why                                                       |
+| `EMPTY_RANGE`           | A cherry-pick or revert of a range with no commits in it            | `error: empty commit set passed`                                                                      |
 | `TAG_EXISTS`            | `tag <name>` when the tag exists                                    | `fatal: tag 'v1.0' already exists`                                                                    |
 | `TAG_NOT_FOUND`         | `tag -d` on an unknown tag                                          | `error: tag 'v1.0' not found.`                                                                        |
 | `INVALID_TAG_NAME`      | A tag name `check-ref-format` rejects                               | `fatal: 'a..b' is not a valid tag name.`                                                              |
@@ -326,6 +327,32 @@ operation exactly like a merge: markers are labelled `HEAD` and `abc1234 (subjec
 `.git/GITDOJO_MERGE.json` has a `kind` (`merge`, `revert`, `cherry-pick`, `rebase`; records
 without one are merges). `--continue` (or `git commit`) records the commit; `--abort` puts
 everything back; `rebase --skip` drops the stopped commit and goes on.
+
+**Several commits.** `cherry-pick` and `revert` take any number of commits and ranges
+(`src/commands/pick.ts`). Separate commits are applied as typed. As soon as one argument is a range
+(`a..b`, `a...b`), everything typed is one set, oldest first to pick and newest first to revert. A
+range with nothing in it is refused (`EMPTY_RANGE`).
+
+- The conflict record's `sequence` holds the HEAD to go back to, where the sequence left HEAD, the
+  commits still to apply and `-x`. It is rewritten before each commit, so a reload at any point can
+  resume. The snapshot exposes it as `merge.sequence` (`{ remaining, paused? }`).
+- `--continue` commits the stopped commit and applies the rest; `--skip` drops it first; `--abort`
+  goes back to the first HEAD, or only cleans up (with Git's warning) if the learner moved HEAD.
+- `paused` means no commit is half-applied: the learner ran `git commit` or `git reset` on the
+  stopped one, or the next one could not start (local changes in the way, a merge commit).
+- A commit whose changes are already there stops the sequence until `--skip`. A single one just
+  fails and leaves nothing in progress.
+- `-n` applies to the index instead of HEAD and commits nothing. The last message waits in
+  `MERGE_MSG` for `git commit`. As in Git, `revert -n` stays in progress until then, while
+  `cherry-pick -n` does not.
+
+Differences from Git, all on purpose:
+
+- `--allow-empty` is not supported, so its advice is left out.
+- A sequence whose very first commit cannot start leaves nothing in progress.
+- After local changes blocked a commit, `--continue` tries it again. Git silently drops it.
+- A range mixed with separate commits is still applied parents first. Git's order then depends on
+  the order of the arguments.
 
 ### Interactive rebase and the editor
 

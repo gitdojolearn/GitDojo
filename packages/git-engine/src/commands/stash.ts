@@ -2,7 +2,12 @@ import { type GitContext } from "../engine/context";
 import { formatDiffStat } from "../engine/diff";
 import { failure, gitError, notARepository, success } from "../engine/errors";
 import { type GitStashPushOptions, type GitStashResult } from "../engine/git-engine";
-import { clearMergeState, operationInProgressMessage, readMergeState } from "../engine/merge-state";
+import {
+  clearPreparedMessage,
+  operationInProgressMessage,
+  readMergeState,
+  unresolvedConflicts,
+} from "../engine/merge-state";
 import {
   currentBranch,
   describeCommit,
@@ -56,7 +61,8 @@ export async function runStashPush(
     return failure(gitError("NO_COMMITS", "You do not have the initial commit yet"));
   }
   const operation = await readMergeState(ctx);
-  if (operation) {
+  // A paused sequence may be waiting for exactly this: local changes to get out of the way.
+  if (operation && (!operation.sequence?.paused || unresolvedConflicts(operation).length > 0)) {
     return failure(gitError("OPERATION_IN_PROGRESS", operationInProgressMessage(operation)));
   }
 
@@ -111,7 +117,7 @@ export async function runStashPush(
   await writeStashes(ctx, stashes);
   // Git resets to HEAD, which forgets the message a squash merge prepared. Only once the work is
   // safely stashed: a failure here must not lose it.
-  await clearMergeState(ctx);
+  await clearPreparedMessage(ctx);
   return success(`Saved working directory and index state ${record.message}`, {
     stashes: stashes.map(toStashEntry),
   });
@@ -165,7 +171,8 @@ export async function runStashApply(
   if (!found.ok) return found.result;
   const { index, record } = found;
   const operation = await readMergeState(ctx);
-  if (operation) {
+  // A paused sequence may be waiting for exactly this: local changes to get out of the way.
+  if (operation && (!operation.sequence?.paused || unresolvedConflicts(operation).length > 0)) {
     return failure(gitError("OPERATION_IN_PROGRESS", operationInProgressMessage(operation)));
   }
 

@@ -26,6 +26,21 @@ describe("buildCommitGraph", () => {
     });
   });
 
+  it("marks the commit a cherry-pick or revert stopped at, unless it is between commits", () => {
+    const history = [commit("bbbbbbbbbb", ["aaaaaaaaaa"]), commit("aaaaaaaaaa")];
+    const applying = (sequence: { remaining: number; paused?: true }) =>
+      buildCommitGraph(
+        {
+          ...EMPTY_REPOSITORY_STATE,
+          allCommits: history,
+          merge: { kind: "revert", branch: "x", oid: "aaaaaaaaaa", sequence },
+        },
+        null,
+      ).nodes.map((node) => node.data.applying);
+    expect(applying({ remaining: 1 })).toEqual([null, "revert"]);
+    expect(applying({ remaining: 1, paused: true })).toEqual([null, null]);
+  });
+
   it("lays commits out vertically with parent edges and branch labels", () => {
     const history = [commit("bbbbbbbbbb", ["aaaaaaaaaa"]), commit("aaaaaaaaaa")];
     const state: RepositoryState = {

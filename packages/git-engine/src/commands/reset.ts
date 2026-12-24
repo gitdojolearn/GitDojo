@@ -3,6 +3,7 @@ import { failure, gitError, notARepository, success } from "../engine/errors";
 import { type GitResetMode, type GitResetOptions, type GitResetResult } from "../engine/git-engine";
 import {
   clearMergeState,
+  clearPreparedMessage,
   operationKind,
   readMergeState,
   unresolvedConflicts,
@@ -154,7 +155,10 @@ export async function runReset(
   // resolve: resetting is how a commit is split there, and the rebase carries on afterwards.
   const rebase = operation && operationKind(operation) === "rebase" ? operation.rebase : undefined;
   const rebaseIdle = rebase?.current === null;
-  if (operation && mode === "soft" && !rebaseIdle) {
+  const sequence = operation?.sequence;
+  const idle =
+    rebaseIdle || (sequence?.paused !== undefined && unresolvedConflicts(operation).length === 0);
+  if (operation && mode === "soft" && !idle) {
     return failure(
       gitError(
         "OPERATION_IN_PROGRESS",
@@ -188,8 +192,20 @@ export async function runReset(
       });
     }
   }
-  // Every reset also forgets the message a squash merge prepared.
-  if (!rebase) await clearMergeState(ctx);
+  if (operation && sequence && sequence.todo.length > 0) {
+    // As in Git, a cherry-pick or revert of several commits is still in progress: only the
+    // stopped commit is given up.
+    await clearPreparedMessage(ctx);
+    await writeMergeState(ctx, {
+      ...operation,
+      conflicts: [],
+      touched: [],
+      sequence: { ...sequence, paused: sequence.paused ?? "next" },
+    });
+  } else if (!rebase) {
+    // Every reset also forgets the message a squash merge prepared.
+    await clearMergeState(ctx);
+  }
 
   await moveHead(ctx, branch, target);
   await logHeadMove(ctx, {
