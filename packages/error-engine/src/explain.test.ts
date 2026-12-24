@@ -180,7 +180,22 @@ describe("explainCommand", () => {
     expect((await run("git commit -m"))?.code).toBe("MISSING_VALUE");
     expect((await run('git commit -m "oops'))?.code).toBe("UNCLOSED_QUOTE");
     expect(await run("git init")).toBeNull();
-    expect((await run("git commit"))?.code).toBe("COMMIT_MESSAGE_REQUIRED");
+    // Without -m, Git opens the editor once there is something to commit; a blank -m is refused.
+    expect((await run("git commit"))?.code).toBe("NOTHING_TO_COMMIT");
+    expect((await run('git commit -m "  "'))?.code).toBe("COMMIT_MESSAGE_REQUIRED");
+  });
+
+  it("explains invalid log patterns and dates in plain words", async () => {
+    await firstCommit();
+    const pattern = await run("git log --grep='['");
+    expect(pattern).toMatchObject({
+      code: "INVALID_LOG_FILTER",
+      title: "Git could not read that history filter",
+    });
+    expect(pattern?.explanation).toContain("regular expression");
+    const date = await run("git log --since=not-a-date");
+    expect(date?.code).toBe("INVALID_LOG_FILTER");
+    expect(date?.explanation).toContain("real date");
   });
 
   it("explains tags, remotes and interactive rebases", () => {

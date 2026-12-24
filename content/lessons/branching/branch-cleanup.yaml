@@ -1,0 +1,161 @@
+# Lesson: Rename and Clean Up Branches
+# Schema and authoring guide: docs/lesson-authoring.md
+id: branch-cleanup
+slug: branch-cleanup
+title: Rename and Clean Up Branches
+type: interactive
+
+goal: Fix a misspelled branch name and remove branches you no longer need, safely or by force.
+
+description: |
+  Long-running repositories collect stray branches quickly. Here you have three to tidy up:
+  `featrue/header` has a typo in its name, `feature/footer` is already merged into `main`, and
+  `spike/grid` is an abandoned experiment that was never merged.
+
+  Inspect the branches with `git branch -v`, rename the misspelled branch, delete the merged
+  one with `-d`, and see why `-d` refuses `spike/grid` until you use `-D`.
+
+difficulty: beginner
+
+concepts:
+  - branches
+  - git-branch
+
+commands:
+  - git branch -v
+  - git branch -m
+  - git branch -d
+  - git branch -D
+
+content:
+  - type: comparison
+    title: Safe delete vs force delete
+    columns:
+      - title: git branch -d <name>
+        items:
+          - Deletes the branch only if its commits are already merged
+          - Refuses unmerged work so you do not lose commits by accident
+          - Good default after a pull request or merge
+      - title: git branch -D <name>
+        items:
+          - Deletes the branch even if it has unmerged commits
+          - Short for `--delete --force`
+          - Good for abandoned spikes you intentionally throw away
+
+  - type: example
+    title: Inspecting branch tips
+    command: git branch -v
+    output: |
+      * main           4c9e1a0 Add footer
+        feature/footer 4c9e1a0 Add footer
+        featrue/header 7b2d5f1 Add header
+        spike/grid     9e1a8c3 Try experimental layout
+    explanation: >-
+      `-v` shows each branch's latest commit id and subject, making it easy to spot which branches
+      are already merged and which ones still carry separate commits.
+
+  - type: callout
+    tone: tip
+    body: >-
+      `git branch -m <old> <new>` renames any branch without switching to it. When you pass only
+      one name (`git branch -m <new>`), Git renames the branch you are currently on.
+
+setup:
+  initializeGit: true
+  commits:
+    - message: Initial commit
+      files:
+        README.md: |
+          # Portfolio
+    - message: Add footer
+      branch: feature/footer
+      files:
+        footer.html: |
+          <footer>2026</footer>
+    - message: Add header
+      branch: featrue/header
+      files:
+        header.html: |
+          <header>Portfolio</header>
+    - message: Try experimental layout
+      branch: spike/grid
+      files:
+        grid.css: |
+          .grid { display: grid; }
+  commands:
+    - git merge feature/footer
+
+objectives:
+  - id: rename-branch
+    description: Rename `featrue/header` to `feature/header`.
+    validator:
+      type: branch_exists
+      branch: feature/header
+
+  - id: old-name-gone
+    description: The typo branch `featrue/header` is gone.
+    validator:
+      type: branch_not_exists
+      branch: featrue/header
+
+  - id: header-preserved
+    description: "`feature/header` still points at `Add header`."
+    validator:
+      type: branch_points_to_commit
+      branch: feature/header
+      message: Add header
+
+  - id: delete-merged
+    description: Delete the already-merged `feature/footer` branch.
+    validator:
+      type: branch_not_exists
+      branch: feature/footer
+
+  - id: delete-experiment
+    description: Force-delete the unmerged `spike/grid` branch.
+    validator:
+      type: branch_not_exists
+      branch: spike/grid
+
+hints:
+  rename-branch:
+    - You do not need to switch branches to rename one.
+    - "`git branch -m <old> <new>` renames a branch in place."
+    - Run `git branch -m featrue/header feature/header`.
+  old-name-gone:
+    - If `featrue/header` still exists, you created a copy instead of renaming it.
+    - Run `git branch -D featrue/header`.
+  header-preserved:
+    - "`feature/header` should point at the `Add header` commit, not `main`."
+    - Check `git branch -v` to see where each branch points.
+  delete-merged:
+    - "`feature/footer` is already merged into `main`, so a safe delete works."
+    - Run `git branch -d feature/footer`.
+  delete-experiment:
+    - Try `git branch -d spike/grid` first and read why Git refuses.
+    - Use the capital `-D` flag to force-delete an unmerged branch.
+    - Run `git branch -D spike/grid`.
+
+# Offered while the learner is in one of these states; see docs/lesson-authoring.md#adaptive-hints.
+adaptiveHints:
+  - id: copied-instead-of-renamed
+    objective: old-name-gone
+    when:
+      - type: branch_exists
+        branch: feature/header
+      - type: branch_exists
+        branch: featrue/header
+    hints:
+      - Both `feature/header` and `featrue/header` exist now.
+      - Remove the misspelled branch, or check with `git branch -v` that `feature/header` points to `Add header`.
+      - Run `git branch -D featrue/header`.
+
+  - id: on-branch-to-delete
+    objective: delete-merged
+    when:
+      - type: current_branch
+        branch: feature/footer
+    hints:
+      - Git refuses to delete the branch that is currently checked out.
+      - Switch back to `main` first, then delete `feature/footer`.
+      - Run `git switch main`, then `git branch -d feature/footer`.

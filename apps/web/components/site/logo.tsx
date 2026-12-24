@@ -9,7 +9,7 @@ export function LogoMark({ className }: { className?: string }) {
       src={mark}
       alt=""
       aria-hidden="true"
-      priority
+      preload
       sizes="32px"
       className={cn("size-7 shrink-0", className)}
     />

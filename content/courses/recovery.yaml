@@ -15,10 +15,12 @@ order: 5
 lessons:
   - git-diff
   - git-restore
+  - restore-old-version
   - three-trees
   - git-reset
   - git-revert
   - git-stash
+  - multiple-stashes
   - git-cherry-pick
   - git-reflog
   - git-rebase

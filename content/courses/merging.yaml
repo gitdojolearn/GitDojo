@@ -16,4 +16,6 @@ lessons:
   - fast-forward-merge
   - three-way-merge
   - merge-feature-into-main
+  - compare-branches
+  - merge-options
   - merge-challenge

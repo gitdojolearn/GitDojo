@@ -39,14 +39,14 @@ const fileMap = z.record(z.string(), z.string());
 
 const branchName = z
   .string()
-  .refine(isValidBranchName, { message: "must be a valid Git branch name" });
+  .refine(isValidBranchName, { error: "must be a valid Git branch name" });
 
 const setupCommitSchema = z.strictObject({
   message: z.string().trim().min(1),
   files: z
     .record(z.string(), z.string().nullable())
     .refine((files) => Object.keys(files).length > 0, {
-      message: "a setup commit needs at least one file",
+      error: "a setup commit needs at least one file",
     }),
   branch: branchName.optional(),
 });

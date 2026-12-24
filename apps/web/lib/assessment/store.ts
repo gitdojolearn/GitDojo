@@ -10,7 +10,7 @@ import {
 import { type VerifiedIdentity } from "@/lib/auth/identity";
 import { upsertUser } from "@/lib/account-progress/postgres-store";
 import { prepareCredentialIssuer } from "@/lib/certificates/credential";
-import { getDatabase, type JsonValue, type QueryableDatabase } from "@/lib/db/client";
+import { getDatabase, type QueryableDatabase } from "@/lib/db/client";
 import { issuableName } from "@/lib/certificates/certificate-name";
 import { certificateNameFor } from "@/lib/certificates/name-store";
 import { type Certificate } from "@/lib/certificates/store";
@@ -93,8 +93,8 @@ export async function submitAttempt(
     await tx`
       UPDATE assessment_attempts
       SET status = ${grade.passed ? "passed" : "failed"}, submitted_at = now(),
-          result = ${tx.json(grade as unknown as JsonValue)},
-          evidence = ${tx.json(evidence as unknown as JsonValue)}
+          result = ${tx.json(grade)},
+          evidence = ${tx.json(evidence)}
       WHERE id = ${id}
     `;
     if (!grade.passed) return { grade, credentialId: null, repeated: false };
@@ -115,7 +115,7 @@ export async function submitAttempt(
         evidence, credential_kind, assessment_attempt_id
       ) VALUES (
         ${current.user_id}, ${CAPSTONE_KEY}, ${CAPSTONE_RUBRIC_VERSION}, ${recipientName},
-        ${publicNameConsent}, ${tx.json(assessedEvidence as unknown as JsonValue)}, 'assessed', ${id}
+        ${publicNameConsent}, ${tx.json(assessedEvidence)}, 'assessed', ${id}
       )
       ON CONFLICT (user_id, award_key, criteria_version) WHERE NOT reissue_allowed DO NOTHING
       RETURNING id

@@ -23,6 +23,12 @@ export async function resolveRefOrNull(ctx: GitContext, ref: string): Promise<st
   }
 }
 
+/** Git's `--since` / `--until` filters use the committer date, not the displayed author date. */
+export async function readCommitterTimestamp(ctx: GitContext, oid: string): Promise<number> {
+  const { commit } = await git.readCommit({ fs: ctx.fs, dir: ctx.dir, oid });
+  return commit.committer.timestamp;
+}
+
 export function shortOid(oid: string): string {
   return oid.slice(0, 7);
 }

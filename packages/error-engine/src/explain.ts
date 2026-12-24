@@ -46,6 +46,7 @@ export type EducationalCode =
   | "UNSUPPORTED_OPTION"
   | "MISSING_VALUE"
   | "TOO_MANY_ARGUMENTS"
+  | "INVALID_LOG_FILTER"
   | "UNCLOSED_QUOTE"
   | "TAG_ALREADY_EXISTS"
   | "UNKNOWN_TAG"
@@ -798,6 +799,18 @@ const EXPLANATIONS: Record<EducationalCode, (ctx: Context) => Explanation> = {
     hints: ["The `usage:` line in the output shows what the command accepts."],
   }),
 
+  INVALID_LOG_FILTER: ({ input }) => ({
+    title: "Git could not read that history filter",
+    explanation: input.output.includes("regular expression")
+      ? "The author or message filter is a regular expression, and its brackets or symbols do not form a valid pattern."
+      : "The date filter needs a real date (such as `2025-03-01`) or a simple relative date (such as `2 days ago`).",
+    concept: "history",
+    hints: [
+      "Check the filter value: use a valid pattern with `--author` or `--grep`, or a date with `--since` / `--until`.",
+    ],
+    learnMore: LEARN.log,
+  }),
+
   UNCLOSED_QUOTE: () => ({
     title: "A quote was never closed",
     explanation: "Text in quotes must end with the same kind of quote it started with.",
@@ -848,6 +861,9 @@ const ERROR_CODE_EXPLANATIONS: Record<CommandErrorCode, ErrorMapping> = {
   CONFIG_NOT_SET: "CONFIG_NOT_SET",
   // One engine code for many argument problems: the output says which.
   INVALID_ARGUMENT: (output) => {
+    if (output.includes("invalid regular expression") || output.includes("is not a valid date")) {
+      return "INVALID_LOG_FILTER";
+    }
     if (output.includes("commit message is required")) return "COMMIT_MESSAGE_REQUIRED";
     if (output.startsWith("Nothing specified") || output.includes("you must specify path")) {
       return "NOTHING_SPECIFIED";

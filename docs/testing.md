@@ -128,7 +128,7 @@ After an intended visual change, render new baselines in that image and commit t
 ```bash
 docker run --rm --platform linux/amd64 -v "$PWD":/repo -w /repo \
   -v gd_node_modules:/repo/node_modules -v gd_web_node_modules:/repo/apps/web/node_modules \
-  mcr.microsoft.com/playwright:v1.64.0-noble bash -lc '
+  mcr.microsoft.com/playwright:v1.65.1-noble bash -lc '
     npm i -g pnpm@10.34.5 && pnpm install --frozen-lockfile && pnpm --filter @gitdojo/web build &&
     cd apps/web && pnpm exec playwright test visual --project=chromium --project=mobile --update-snapshots'
 ```

@@ -1,0 +1,162 @@
+# Lesson: Stop Tracking Files with git rm
+# Schema and authoring guide: docs/lesson-authoring.md
+id: git-rm
+slug: git-rm
+title: Stop Tracking Files with git rm
+type: interactive
+
+goal: Remove tracked files from the repository, and untrack a committed file without deleting it from disk.
+
+description: |
+  Adding a path to `.gitignore` only stops Git from offering **untracked** files. Once a file or
+  folder has been committed, Git keeps tracking it even if `.gitignore` lists it.
+
+  Someone committed the generated `dist/` folder and a local `.env` file before `.gitignore` was
+  added. Remove `dist/` from the repository and disk, stop tracking `.env` while keeping your
+  local copy on disk, and commit the cleanup.
+
+difficulty: beginner
+
+concepts:
+  - gitignore
+  - staging
+  - untracked-files
+
+commands:
+  - git rm
+  - git rm --cached
+  - git rm -r
+  - git status
+  - git commit
+
+content:
+  - type: comparison
+    title: Two ways to remove a tracked file
+    columns:
+      - title: git rm <path>
+        items:
+          - Removes the file from the index **and** deletes it from disk
+          - Add `-r` to remove a whole directory (`git rm -r dist`)
+          - Good for generated files or dead code you do not want around
+      - title: git rm --cached <path>
+        items:
+          - Removes the file from the index only
+          - Leaves the file untouched in your working tree
+          - Good for `.env` or local settings that `.gitignore` should hide
+
+  - type: example
+    title: Removing from Git without deleting from disk
+    command: git rm --cached .env
+    output: |
+      rm '.env'
+    explanation: >-
+      Git stages the deletion for the next commit. Because `.env` is listed in `.gitignore`, it
+      stays right where it is on disk and will not show up as untracked once you commit.
+
+  - type: callout
+    tone: warning
+    title: Old commits still hold the file
+    body: >-
+      `git rm --cached` stops tracking a file from the next commit onward, but earlier commits
+      still contain it. If a real secret was ever committed and pushed, rotate the key right away.
+
+setup:
+  initializeGit: true
+  commits:
+    - message: Initial commit
+      files:
+        README.md: |
+          # Shop API
+        src/app.js: |
+          export function start() {}
+    - message: Add build output and local env
+      files:
+        dist/bundle.js: |
+          console.log("compiled");
+        dist/styles.css: |
+          body { margin: 0; }
+        .env: |
+          API_KEY=local-dev-key
+    - message: Add .gitignore
+      files:
+        .gitignore: |
+          dist/
+          .env
+
+objectives:
+  - id: remove-dist
+    description: Remove `dist/bundle.js` from the repository (`git rm -r dist` removes the whole folder).
+    validator:
+      type: file_not_tracked
+      file: dist/bundle.js
+
+  - id: remove-dist-styles
+    description: Remove `dist/styles.css` from the repository too, so all of `dist/` is gone.
+    validator:
+      type: file_not_tracked
+      file: dist/styles.css
+
+  - id: untrack-env
+    description: Stop tracking `.env` without deleting it.
+    validator:
+      type: file_not_tracked
+      file: .env
+
+  - id: keep-env
+    description: "`.env` is still on disk in your working tree."
+    validator:
+      type: file_exists
+      file: .env
+
+  - id: commit-cleanup
+    description: Commit the cleanup with the message `Remove build output and untrack .env`.
+    validator:
+      type: commit_changes
+      branch: main
+      message: Remove build output and untrack .env
+      files: [.env, dist/bundle.js, dist/styles.css]
+
+hints:
+  remove-dist:
+    - "`dist/` is a folder, so removing it needs the recursive flag."
+    - "`git rm -r` deletes a tracked folder and stages the removal."
+    - Run `git rm -r dist`.
+  remove-dist-styles:
+    - "`dist/styles.css` is still tracked inside `dist/`."
+    - Run `git rm dist/styles.css` (or `git rm -r dist` to remove the whole folder at once).
+  untrack-env:
+    - A plain `git rm` would delete `.env` from disk too. You only want to remove it from Git's index.
+    - "`git rm --cached` stops tracking a file while keeping it on disk."
+    - Run `git rm --cached .env`.
+  keep-env:
+    - If `.env` is missing from disk, plain `git rm` deleted it instead of `--cached`.
+    - Restore both the index entry and working-tree file from `HEAD` (or use **Reset** in the top bar), then untrack it with `--cached`.
+    - Run `git restore --source HEAD --staged --worktree .env`, then `git rm --cached .env`.
+  commit-cleanup:
+    - Both removals are staged in the index; record them in a commit.
+    - Run `git commit -m "Remove build output and untrack .env"`.
+
+# Offered while the learner is in one of these states; see docs/lesson-authoring.md#adaptive-hints.
+adaptiveHints:
+  - id: deleted-without-git-rm
+    objective: remove-dist
+    when:
+      - type: file_status
+        file: dist/bundle.js
+        status: deleted
+    hints:
+      - "`dist/bundle.js` was deleted from disk, but Git has not staged the deletion yet."
+      - "`git rm -r dist` (or `git add -u` / `git add dist`) stages the removal."
+      - Run `git rm -r dist`.
+
+  - id: staged-not-committed
+    objective: commit-cleanup
+    when:
+      - type: file_staged
+        file: dist/bundle.js
+      - type: file_staged
+        file: .env
+    hints:
+      - Both `dist/` and `.env` are staged for removal, waiting for a commit.
+      - Record the staged changes with the requested message.
+      - Run `git commit -m "Remove build output and untrack .env"`.

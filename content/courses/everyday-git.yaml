@@ -14,7 +14,9 @@ order: 6
 
 lessons:
   - gitignore
+  - git-rm
   - git-mv
   - git-show
   - git-commit-amend
   - git-tag
+  - git-checkout

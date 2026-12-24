@@ -90,7 +90,7 @@ test("commits on a feature branch and sees it in the graph", async ({ page, isMo
   await expect(dialog).toContainText("Lesson Complete");
   await expect(dialog.getByTestId("complete-next")).toHaveAttribute(
     "href",
-    "/learn/branching/branching-challenge",
+    "/learn/branching/branch-cleanup",
   );
 
   // login.js is committed on feature/login only, so it left the working tree.

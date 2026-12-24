@@ -31,7 +31,7 @@ export const validatorDefinitionSchema = z.discriminatedUnion("type", [
       .array(filePath)
       .min(1)
       .refine((files) => new Set(files).size === files.length, {
-        message: "commit_changes files must be unique",
+        error: "commit_changes files must be unique",
       }),
   }),
   z.strictObject({ type: z.literal("clean_worktree") }),
@@ -48,7 +48,7 @@ export const validatorDefinitionSchema = z.discriminatedUnion("type", [
     .refine(
       (definition) => (definition.message === undefined) !== (definition.sameAs === undefined),
       {
-        message: "branch_points_to_commit needs exactly one of `message` or `sameAs`",
+        error: "branch_points_to_commit needs exactly one of `message` or `sameAs`",
       },
     ),
   z.strictObject({
@@ -107,7 +107,7 @@ export const validatorDefinitionSchema = z.discriminatedUnion("type", [
     })
     .refine(
       (definition) => (definition.message === undefined) !== (definition.sameAs === undefined),
-      { message: "remote_branch_points_to_commit needs exactly one of `message` or `sameAs`" },
+      { error: "remote_branch_points_to_commit needs exactly one of `message` or `sameAs`" },
     ),
   z
     .strictObject({
@@ -120,7 +120,7 @@ export const validatorDefinitionSchema = z.discriminatedUnion("type", [
       matchesRemote: z.boolean().optional(),
     })
     .refine((definition) => definition.message !== undefined || definition.matchesRemote === true, {
-      message: "remote_tracking_branch_points_to_commit needs `message` or `matchesRemote: true`",
+      error: "remote_tracking_branch_points_to_commit needs `message` or `matchesRemote: true`",
     }),
   z.strictObject({
     type: z.literal("branch_upstream"),

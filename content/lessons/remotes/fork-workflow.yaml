@@ -1,0 +1,188 @@
+# Lesson: Contribute from a Fork
+# Schema and authoring guide: docs/lesson-authoring.md
+id: fork-workflow
+slug: fork-workflow
+title: Contribute from a Fork
+type: interactive
+
+goal: Connect a fork to its `upstream` repository, fetch new commits, rebase your work on top, and push the update to `origin`.
+
+description: |
+  When you contribute to an open-source project, you usually work with **two** remotes:
+
+  - `origin` — **your fork**, where you have push access.
+  - `upstream` — the **original project**, where other maintainers merge new commits.
+
+  While you worked on `feature/shortcuts`, `upstream` merged `Fix dark mode contrast` into its
+  `main` branch. Add `upstream` (`gitdojo://simulated/upstream.git`), fetch it, fast-forward
+  your local `main` to `upstream/main`, rebase `feature/shortcuts` onto `main`, and push the
+  updated `main` to `origin`.
+
+difficulty: intermediate
+
+concepts:
+  - remotes
+  - upstream
+  - collaboration
+  - fetch
+  - rebase
+  - push
+
+commands:
+  - git remote -v
+  - git remote add
+  - git fetch
+  - git rebase
+  - git push
+
+content:
+  - type: comparison
+    title: The two remotes in a fork workflow
+    columns:
+      - title: origin (your fork)
+        items:
+          - Already configured when you cloned your fork
+          - Where you push your updated `main` and feature branches
+          - URL here is `gitdojo://simulated/origin.git`
+      - title: upstream (the original project)
+        items:
+          - Added once with `git remote add upstream <url>`
+          - You fetch from it to stay current; you rarely push directly to it
+          - URL here is `gitdojo://simulated/upstream.git`
+
+  - type: example
+    title: Adding and fetching upstream
+    command: git remote add upstream gitdojo://simulated/upstream.git
+    explanation: >-
+      After adding `upstream`, run `git fetch upstream` to download its commits into
+      `upstream/main` without touching your local branches.
+
+  - type: callout
+    tone: note
+    body: >-
+      Both `origin` and `upstream` are simulated inside your workspace so this lesson runs
+      completely offline. `upstream` already has `Fix dark mode contrast` waiting at
+      `gitdojo://simulated/upstream.git`.
+
+setup:
+  initializeGit: true
+  commits:
+    - message: Initial commit
+      files:
+        README.md: |
+          # NotePad
+        theme.css: |
+          body { color: #333; }
+    - message: Add keyboard shortcuts
+      branch: feature/shortcuts
+      files:
+        shortcuts.js: |
+          export const shortcuts = { save: "Ctrl+S" };
+  remote:
+    name: upstream
+    branches:
+      - main
+    commits:
+      - message: Fix dark mode contrast
+        files:
+          theme.css: |
+            body { color: #111; }
+  commands:
+    - git remote remove upstream
+    - git remote add origin gitdojo://simulated/origin.git
+    - git push -u origin main
+
+objectives:
+  - id: fetched-upstream
+    description: Add `upstream` (`gitdojo://simulated/upstream.git`) and fetch it so `upstream/main` is up to date.
+    validator:
+      type: remote_tracking_branch_points_to_commit
+      ref: upstream/main
+      matchesRemote: true
+
+  - id: main-updated
+    description: Update your local `main` to `upstream/main` (`Fix dark mode contrast`).
+    validator:
+      type: branch_points_to_commit
+      branch: main
+      message: Fix dark mode contrast
+
+  - id: feature-rebased
+    description: Rebase `feature/shortcuts` onto `main` so your work sits linearly on top of upstream's commit.
+    validator:
+      type: branch_history
+      branch: feature/shortcuts
+      messages:
+        - Add keyboard shortcuts
+        - Fix dark mode contrast
+        - Initial commit
+      complete: true
+
+  - id: fork-updated
+    description: Push your updated `main` to your fork (`origin`).
+    validator:
+      type: remote_branch_points_to_commit
+      remote: origin
+      branch: main
+      message: Fix dark mode contrast
+
+hints:
+  fetched-upstream:
+    - "Check `git remote -v`: only `origin` is configured right now."
+    - Add the original project as `upstream`, then fetch from it.
+    - Run `git remote add upstream gitdojo://simulated/upstream.git`, then `git fetch upstream`.
+  main-updated:
+    - You are on `main`, which is behind `upstream/main`.
+    - "`git rebase upstream/main` (or `git merge upstream/main`) moves `main` forward to `upstream/main`."
+    - Run `git rebase upstream/main`.
+  feature-rebased:
+    - Switch to `feature/shortcuts` and replay its commit on top of the updated `main`.
+    - Run `git switch feature/shortcuts`, then `git rebase main`.
+  fork-updated:
+    - Your local `main` is up to date, but your fork (`origin`) still has the old `main`.
+    - Switch back to `main` and push (or run `git push origin main`).
+    - Run `git switch main`, then `git push`.
+
+# Offered while the learner is in one of these states; see docs/lesson-authoring.md#adaptive-hints.
+adaptiveHints:
+  - id: on-feature-before-updating-main
+    objective: main-updated
+    when:
+      - type: remote_tracking_branch_points_to_commit
+        ref: upstream/main
+        matchesRemote: true
+      - type: current_branch
+        branch: feature/shortcuts
+    hints:
+      - "`upstream/main` is fetched, and you are on `feature/shortcuts`, so local `main` has not caught up yet."
+      - Switch back to `main` and fast-forward it to `upstream/main`.
+      - Run `git switch main`, then `git rebase upstream/main`.
+
+  - id: merged-instead-of-rebased
+    objective: feature-rebased
+    when:
+      - type: merge_commit_exists
+        branch: feature/shortcuts
+      - type: current_branch
+        branch: feature/shortcuts
+    hints:
+      - "`main` was merged into `feature/shortcuts`, creating a merge commit instead of a linear rebased branch."
+      - Undo the merge and rebase `feature/shortcuts` onto `main` instead.
+      - Run `git reset --hard HEAD~1`, then `git rebase main`.
+
+  - id: rebased-not-pushed
+    objective: fork-updated
+    when:
+      - type: branch_history
+        branch: feature/shortcuts
+        messages:
+          - Add keyboard shortcuts
+          - Fix dark mode contrast
+          - Initial commit
+        complete: true
+      - type: current_branch
+        branch: feature/shortcuts
+    hints:
+      - "`feature/shortcuts` is cleanly rebased onto `main`, and `origin`'s `main` is still behind."
+      - Push the updated `main` to your fork (`origin`).
+      - Run `git switch main`, then `git push`.

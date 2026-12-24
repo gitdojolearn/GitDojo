@@ -42,6 +42,8 @@ const EXPECTED_FAILURES = new Set([
   // Remote lessons: a rejected push or a refused pull is a lesson, not a broken solution.
   "PUSH_REJECTED",
   "DIVERGENT_BRANCHES",
+  // Merge options: `--ff-only` refusing a diverged branch is part of the lesson.
+  "NOT_FAST_FORWARD",
 ]);
 
 export interface PlayResult {
