@@ -94,6 +94,8 @@ export function toRepositoryState(snapshot: GitRepositorySnapshot): RepositorySt
       oid: snapshot.merge.theirs,
       ...(snapshot.merge.rebase ? { rebase: snapshot.merge.rebase } : {}),
       ...(snapshot.merge.squash ? { squash: true } : {}),
+      ...(snapshot.merge.noCommit ? { noCommit: true } : {}),
+      ...(snapshot.merge.sequence ? { sequence: snapshot.merge.sequence } : {}),
     },
     ...(snapshot.squashPending ? { squashPending: true } : {}),
     stashes: snapshot.stashes.map((stash) => ({

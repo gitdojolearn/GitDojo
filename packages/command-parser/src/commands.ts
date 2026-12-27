@@ -171,9 +171,10 @@ export const GIT_COMMAND_SPECS = {
   },
   revert: {
     name: "revert",
-    summary: "Undo a commit with a new commit",
-    usage: "git revert <commit>",
+    summary: "Undo commits (or a range, a..b) with new commits",
+    usage: "git revert [-n] <commit>... | git revert (--continue | --skip | --abort)",
     flags: [
+      { name: "n", aliases: ["no-commit"], takesValue: false },
       { name: "continue", takesValue: false },
       { name: "abort", takesValue: false },
       { name: "skip", takesValue: false },
@@ -181,7 +182,6 @@ export const GIT_COMMAND_SPECS = {
       { name: "no-edit", takesValue: false },
     ],
     acceptsArguments: true,
-    maxArguments: 1,
   },
   stash: {
     name: "stash",
@@ -196,15 +196,17 @@ export const GIT_COMMAND_SPECS = {
   },
   "cherry-pick": {
     name: "cherry-pick",
-    summary: "Copy a commit onto the current branch",
-    usage: "git cherry-pick <commit>",
+    summary: "Copy commits (or a range, a..b) onto the current branch",
+    usage:
+      "git cherry-pick [-n] [-x] <commit>... | git cherry-pick (--continue | --skip | --abort)",
     flags: [
+      { name: "n", aliases: ["no-commit"], takesValue: false },
+      { name: "x", takesValue: false },
       { name: "continue", takesValue: false },
       { name: "abort", takesValue: false },
       { name: "skip", takesValue: false },
     ],
     acceptsArguments: true,
-    maxArguments: 1,
   },
   reflog: {
     name: "reflog",

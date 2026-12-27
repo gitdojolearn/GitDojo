@@ -7,7 +7,13 @@ import {
 } from "../engine/git-engine";
 import { upstreamInfo } from "../engine/refs";
 import { currentBranch, isRepository, resolveRefOrNull, shortOid } from "../engine/repository";
-import { operationKind, readMergeState, unresolvedConflicts } from "../engine/merge-state";
+import {
+  concludesWithCommit,
+  hasOnlyConflicts,
+  operationKind,
+  readMergeState,
+  unresolvedConflicts,
+} from "../engine/merge-state";
 import { readStatusEntries } from "../engine/status-matrix";
 import { conflictKind } from "./merge";
 
@@ -27,7 +33,8 @@ export async function readStatusData(ctx: GitContext): Promise<GitStatusData> {
     entries,
     merge: merge && {
       kind: operationKind(merge),
-      ...(merge.squash ? { squash: true as const } : {}),
+      ...(hasOnlyConflicts(merge) ? { onlyConflicts: true as const } : {}),
+      ...(merge.sequence && !concludesWithCommit(merge) ? { paused: true as const } : {}),
       commit: merge.theirs,
       unresolved: unresolvedConflicts(merge).map((conflict) => ({
         path: conflict.path,
@@ -86,7 +93,7 @@ function upstreamNotice(upstream: NonNullable<GitStatusData["upstream"]>): strin
 /** The lines Git prints under "On branch ..." while an operation is stopped for conflicts. */
 function operationNotice(merge: NonNullable<GitStatusData["merge"]>): string[] {
   // Without a MERGE_HEAD, Git only knows about the unmerged paths themselves.
-  if (merge.squash) return [];
+  if (merge.onlyConflicts) return [];
   const done = merge.unresolved.length === 0;
   const short = shortOid(merge.commit);
   switch (merge.kind) {
@@ -104,12 +111,24 @@ function operationNotice(merge: NonNullable<GitStatusData["merge"]>): string[] {
     case "cherry-pick":
     case "revert": {
       const verb = merge.kind === "revert" ? "reverting" : "cherry-picking";
+      const skip = `  (use "git ${merge.kind} --skip" to skip this patch)`;
+      if (merge.paused) {
+        return [
+          `${merge.kind === "revert" ? "Revert" : "Cherry-pick"} currently in progress.`,
+          done
+            ? `  (run "git ${merge.kind} --continue" to continue)`
+            : `  (fix conflicts and run "git ${merge.kind} --continue")`,
+          skip,
+          `  (use "git ${merge.kind} --abort" to cancel the ${merge.kind} operation)`,
+        ];
+      }
       return [
         `You are currently ${verb} commit ${short}.`,
         done
           ? `  (all conflicts fixed: run "git ${merge.kind} --continue")`
           : `  (fix conflicts and run "git ${merge.kind} --continue")`,
-        `  (use "git ${merge.kind} --abort" to cancel the ${merge.kind === "revert" ? "revert" : "cherry-pick"} operation)`,
+        skip,
+        `  (use "git ${merge.kind} --abort" to cancel the ${merge.kind} operation)`,
       ];
     }
     case "rebase": {
@@ -134,6 +153,11 @@ function operationNotice(merge: NonNullable<GitStatusData["merge"]>): string[] {
       ];
     }
   }
+}
+
+/** Why a cherry-pick or revert of several commits stopped at one that changes nothing. */
+export function emptyStepMessage(kind: "cherry-pick" | "revert"): string {
+  return `The previous ${kind} is now empty, possibly due to conflict resolution.\nPlease use 'git ${kind} --skip' to go on without it.`;
 }
 
 export async function runStatus(ctx: GitContext): Promise<GitStatusResult> {
@@ -228,12 +252,18 @@ export function formatStatus({
   const summary =
     unmerged.length > 0 && staged.length === 0
       ? 'no changes added to commit (use "git add" and/or "git commit -a")'
-      : merge && staged.length === 0 && unstaged.length === 0 && untracked.length === 0
+      : merge?.kind === "merge" &&
+          staged.length === 0 &&
+          unstaged.length === 0 &&
+          untracked.length === 0
         ? null
         : statusSummary(staged.length, unstaged.length, untracked.length, hasCommits);
 
   // Git separates the upstream report from what follows with a blank line.
-  if (sections.length === 0) return `${header}${tracking.length > 0 ? "\n\n" : "\n"}${summary}`;
+  if (sections.length === 0) {
+    if (summary === null) return header;
+    return `${header}${tracking.length > 0 || mergeNotice.length > 0 ? "\n\n" : "\n"}${summary}`;
+  }
   const body = [header, ...sections].join("\n\n");
   return summary === null ? body : `${body}\n\n${summary}`;
 }

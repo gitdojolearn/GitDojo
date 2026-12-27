@@ -38,6 +38,7 @@ export type EducationalCode =
   | "BRANCH_CHECKED_OUT"
   | "NO_STASH"
   | "EMPTY_COMMIT"
+  | "EMPTY_RANGE"
   | "UNMERGED_PATH"
   | "NOT_ON_BRANCH"
   | "COMMIT_MESSAGE_REQUIRED"
@@ -156,6 +157,26 @@ const OPERATION_WORDS: Record<string, string> = {
   stash: "stash",
 };
 
+/**
+ * How to back out of what stopped for conflicts. A squash, or a single `git cherry-pick -n`, is
+ * not an operation Git can abort.
+ */
+function cancelCommand(operation: string, repository: RepositoryState | undefined): string {
+  const merge = repository?.merge;
+  const onlyConflicts =
+    merge?.squash === true ||
+    (merge?.kind === "cherry-pick" && merge.noCommit === true && !merge.sequence);
+  return onlyConflicts ? "git reset --hard" : `git ${operation} --abort`;
+}
+
+/** `git cherry-pick -n` has no commit of its own for `--continue` to make. */
+function finishCommand(operation: string, repository: RepositoryState | undefined): string {
+  const merge = repository?.merge;
+  const commits =
+    operation === "merge" || (merge?.kind === "cherry-pick" && merge.noCommit === true);
+  return commits ? "git commit" : `git ${operation} --continue`;
+}
+
 const EXPLANATIONS: Record<EducationalCode, (ctx: Context) => Explanation> = {
   NOT_A_REPOSITORY: () => ({
     title: "This folder is not a Git repository yet",
@@ -258,15 +279,12 @@ const EXPLANATIONS: Record<EducationalCode, (ctx: Context) => Explanation> = {
       repository?.conflicts.filter((c) => !c.resolved).map((c) => c.path) ??
       [...input.output.matchAll(/Merge conflict in (.+)$/gm)].map((m) => m[1] ?? "");
     const operation = OPERATION_WORDS[gitCommand ?? ""] ?? "merge";
-    // A squash records no merge, so `git merge --abort` has nothing to abort.
-    const cancel =
-      repository?.merge?.squash === true ? "git reset --hard" : `git ${operation} --abort`;
+    const cancel = cancelCommand(operation, repository);
     const finish =
-      operation === "merge"
-        ? "`git commit`"
-        : operation === "stash"
-          ? "nothing more: the stash entry is kept until you drop it"
-          : `\`git ${operation} --continue\``;
+      operation === "stash"
+        ? "nothing more: the stash entry is kept until you drop it"
+        : `\`${finishCommand(operation, repository)}\``;
+    const remaining = repository?.merge?.sequence?.remaining ?? 0;
     return {
       title: "Both sides changed the same lines",
       explanation: `The ${operation} combined everything it could, but some lines were changed in two different ways. Git cannot know which version is right, so it marked the spot with \`<<<<<<<\`, \`=======\` and \`>>>>>>>\` and stopped for you to decide.`,
@@ -275,6 +293,11 @@ const EXPLANATIONS: Record<EducationalCode, (ctx: Context) => Explanation> = {
       hints: [
         "Open each conflicted file, keep the lines you want and delete every marker line.",
         "Mark each file as resolved with `git add <file>`.",
+        ...(remaining > 0
+          ? [
+              `${String(remaining)} more commit${remaining === 1 ? " is" : "s are"} waiting after this one. \`git ${operation} --skip\` leaves this one out and goes on.`,
+            ]
+          : []),
         `Then finish with ${finish}${operation === "stash" ? "." : ` (or give up with \`${cancel}\`).`}`,
       ],
       learnMore: LEARN.markers,
@@ -608,7 +631,30 @@ const EXPLANATIONS: Record<EducationalCode, (ctx: Context) => Explanation> = {
 
   OPERATION_IN_PROGRESS: ({ repository }) => {
     const kind = repository?.merge?.kind ?? "merge";
-    const cancel = repository?.merge?.squash === true ? "git reset --hard" : `git ${kind} --abort`;
+    const cancel = cancelCommand(kind, repository);
+    if (
+      (kind === "cherry-pick" || kind === "revert") &&
+      repository?.merge &&
+      repository.conflicts.length === 0
+    ) {
+      const { sequence } = repository.merge;
+      return {
+        title: `A ${kind} is still in progress`,
+        explanation: sequence
+          ? `You asked for several commits, and the ${kind} is not done with all of them. Git does one thing at a time, so it must be finished or cancelled before most other commands.`
+          : `\`git ${kind} -n\` staged its changes and is waiting for you to commit them.`,
+        concept: "history",
+        hints: [
+          ...(sequence
+            ? [
+                `Go on with \`git ${kind} --continue\`, or leave out the commit it stopped at with \`git ${kind} --skip\`.`,
+              ]
+            : ["Finish it with `git commit`."]),
+          `Or cancel it with \`${cancel}\`.`,
+        ],
+        learnMore: LEARN.cherryPick,
+      };
+    }
     if (kind === "merge" && repository?.merge && repository.conflicts.length === 0) {
       return {
         title: "A merge is waiting to be committed",
@@ -627,9 +673,7 @@ const EXPLANATIONS: Record<EducationalCode, (ctx: Context) => Explanation> = {
       explanation: `The ${kind} stopped for conflicts and is waiting for you. Git does one thing at a time, so it must be finished or cancelled before most other commands.`,
       concept: "merge-conflicts",
       hints: [
-        kind === "merge"
-          ? "Resolve and `git add` the conflicted files, then `git commit`."
-          : `Resolve and \`git add\` the conflicted files, then \`git ${kind} --continue\`.`,
+        `Resolve and \`git add\` the conflicted files, then \`${finishCommand(kind, repository)}\`.`,
         `Or cancel it with \`${cancel}\`.`,
       ],
       learnMore: LEARN.conflicts,
@@ -733,14 +777,48 @@ const EXPLANATIONS: Record<EducationalCode, (ctx: Context) => Explanation> = {
     learnMore: LEARN.stash,
   }),
 
-  EMPTY_COMMIT: ({ gitCommand }) => ({
+  EMPTY_RANGE: ({ gitCommand, args }) => {
+    const range = args.find((arg) => arg.includes(".."));
+    const [left, right] = (range ?? "").split(/\.{2,3}/);
+    return {
+      title: "That range has no commits in it",
+      explanation:
+        "`A..B` means the commits that are on B but not on A. Here there are none, so there is nothing to do.",
+      concept: "history",
+      possibleCauses: [
+        ...(range && left && right
+          ? [
+              `Everything on \`${right}\` is already on \`${left}\`. The two may be the wrong way round: the older end goes first.`,
+            ]
+          : []),
+        "`A..B` leaves out A itself. To include it, write `A^..B`.",
+      ],
+      hints: [
+        `Check what a range contains first: \`git log --oneline ${range ?? "A..B"}\`.`,
+        ...(left && right
+          ? [`Then try \`git ${gitCommand ?? "cherry-pick"} ${right}..${left}\`.`]
+          : []),
+      ],
+      learnMore: LEARN.cherryPick,
+    };
+  },
+
+  EMPTY_COMMIT: ({ gitCommand, repository }) => ({
     title: "That would change nothing",
     explanation: `The ${OPERATION_WORDS[gitCommand ?? ""] ?? "change"} you asked for is already reflected in your files, so there is nothing to record as a new commit.`,
     concept: "history",
     possibleCauses: [
       "The commit's changes are already on this branch (perhaps picked or reverted before).",
     ],
-    hints: ["Run `git log --oneline` to check what this branch already contains."],
+    hints: [
+      ...(repository?.merge?.sequence
+        ? [
+            `Leave this commit out and go on with the rest: \`git ${repository.merge.kind} --skip\`.`,
+            `Or undo the whole sequence with \`git ${repository.merge.kind} --abort\`.`,
+          ]
+        : []),
+      "Run `git log --oneline` to check what this branch already contains.",
+    ],
     learnMore: LEARN.cherryPick,
   }),
 
@@ -750,8 +828,8 @@ const EXPLANATIONS: Record<EducationalCode, (ctx: Context) => Explanation> = {
       'While a file is in conflict Git does not know which version is "the" version, so it cannot restore it.',
     concept: "merge-conflicts",
     hints: [
-      repository?.merge?.squash === true
-        ? `Resolve \`${quoted(input.output) ?? "the file"}\` and \`git add\` it, or back out of the squash with \`git reset --hard\` (it discards every uncommitted change to tracked files).`
+      cancelCommand("merge", repository) === "git reset --hard"
+        ? `Resolve \`${quoted(input.output) ?? "the file"}\` and \`git add\` it, or back out with \`git reset --hard\` (it discards every uncommitted change to tracked files).`
         : `Resolve \`${quoted(input.output) ?? "the file"}\` and \`git add\` it, or abort the whole operation (e.g. \`git merge --abort\`).`,
     ],
     learnMore: LEARN.markers,
@@ -902,6 +980,7 @@ const ERROR_CODE_EXPLANATIONS: Record<CommandErrorCode, ErrorMapping> = {
   BRANCH_CHECKED_OUT: "BRANCH_CHECKED_OUT",
   NO_STASH: "NO_STASH",
   EMPTY_COMMIT: "EMPTY_COMMIT",
+  EMPTY_RANGE: "EMPTY_RANGE",
   UNMERGED_PATH: "UNMERGED_PATH",
   NOT_ON_BRANCH: "NOT_ON_BRANCH",
   TAG_EXISTS: "TAG_ALREADY_EXISTS",

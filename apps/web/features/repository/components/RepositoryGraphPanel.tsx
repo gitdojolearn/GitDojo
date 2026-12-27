@@ -27,6 +27,9 @@ export function RepositoryGraphPanel({
 }: RepositoryGraphProps & { className?: string; description?: string }) {
   const count = useRepositoryStore((state) => state.repositoryState.allCommits.length);
   const branch = useRepositoryStore((state) => state.repositoryState.currentBranch);
+  // A cherry-pick or revert of several commits: how much of it is still to come.
+  const operation = useRepositoryStore((state) => state.repositoryState.merge);
+  const remaining = operation?.sequence?.remaining ?? 0;
 
   return (
     <Panel aria-label="Repository graph" className={cn(className)}>
@@ -48,6 +51,11 @@ export function RepositoryGraphPanel({
             >
               <GitBranch aria-hidden="true" />
               {branch}
+            </Badge>
+          ) : null}
+          {operation?.sequence && remaining > 0 ? (
+            <Badge tone="warning" data-testid="sequence-remaining">
+              {operation.kind}: {remaining} left
             </Badge>
           ) : null}
           <Badge tone="neutral">

@@ -67,8 +67,10 @@ export interface GitStatusData {
     /** The commit being reverted, cherry-picked or replayed. */
     commit: string;
     unresolved: { path: string; kind: ConflictKind }[];
-    /** `git merge --squash` stopped for conflicts: there is no MERGE_HEAD. */
-    squash?: true;
+    /** Stopped for conflicts with no operation to continue or abort: `--squash`, `pick -n`. */
+    onlyConflicts?: true;
+    /** Several commits are being picked or reverted, and none is half-applied right now. */
+    paused?: true;
     /** Rebases: the branch being rebased and where to, and whether it is `git rebase -i`. */
     rebase?: {
       branch: string;
@@ -450,6 +452,13 @@ export interface GitMergeInfo {
   theirs: string;
   /** `git merge --squash` stopped for conflicts: there is no merge to continue or abort. */
   squash?: true;
+  /** Cherry-picks and reverts with `-n`. */
+  noCommit?: true;
+  /**
+   * Cherry-picks and reverts of several commits: how many are left after this one. `paused`: no
+   * commit is half-applied, and `--continue` goes on with the next.
+   */
+  sequence?: { remaining: number; paused?: true };
   conflicts: GitConflictInfo[];
   /** Rebases: the branch being rebased, where onto, and how many commits are left after this one. */
   rebase?: { branch: string; onto: string; remaining: number };
@@ -526,8 +535,15 @@ export interface GitResetData {
   paths: string[];
 }
 
+export interface GitPickOptions {
+  /** `-n`: stage the combined changes without committing. */
+  noCommit?: boolean;
+  /** `git cherry-pick -x`: name the original commit in the message. */
+  recordOrigin?: boolean;
+}
+
 export interface GitPickData {
-  /** The new commit, unless the operation stopped for conflicts. */
+  /** The (last) new commit, unless the operation stopped or commits nothing (`-n`). */
   oid?: string;
   conflicts?: string[];
 }
@@ -743,10 +759,13 @@ export interface GitEngine {
   restore(paths: string[], options?: GitRestoreOptions): Promise<GitRestoreResult>;
   /** `git reset [--soft | --mixed | --hard] [<commit>]` and `git reset [<commit>] -- <path>...` */
   reset(options?: GitResetOptions): Promise<GitResetResult>;
-  /** `git revert <commit>`: a new commit that undoes `commit`'s changes. */
-  revert(commit: string): Promise<GitPickResult>;
-  /** `git cherry-pick <commit>`: a new commit on HEAD with `commit`'s changes. */
-  cherryPick(commit: string): Promise<GitPickResult>;
+  /** `git revert [-n] <commit>...`: new commits that undo these commits (or ranges, `a..b`). */
+  revert(
+    commits: string | readonly string[],
+    options?: Pick<GitPickOptions, "noCommit">,
+  ): Promise<GitPickResult>;
+  /** `git cherry-pick [-n] [-x] <commit>...`: copies these commits (or ranges) onto HEAD. */
+  cherryPick(commits: string | readonly string[], options?: GitPickOptions): Promise<GitPickResult>;
   /** `git revert` / `git cherry-pick` with `--continue`, `--abort` or `--skip`. */
   sequencer(
     operation: "revert" | "cherry-pick",

@@ -7,9 +7,11 @@ import { learnerIdentity } from "../engine/config";
 import { type GitCommitInput, type GitCommitResult } from "../engine/git-engine";
 import {
   clearMergeState,
+  clearPreparedMessage,
+  concludesWithCommit,
   operationKind,
   readMergeState,
-  readSquashMessage,
+  readPreparedMessage,
   unresolvedConflicts,
   writeMergeState,
 } from "../engine/merge-state";
@@ -23,7 +25,7 @@ import {
 } from "../engine/repository";
 import { hasStagedChanges } from "../engine/status-matrix";
 import { runAdd } from "./add";
-import { formatStatus, readStatusData } from "./status";
+import { emptyStepMessage, formatStatus, readStatusData } from "./status";
 
 export const COMMIT_MESSAGE_REQUIRED = "error: commit message is required";
 
@@ -53,8 +55,8 @@ function commented(label: string, path: string): string {
 
 /**
  * What Git puts in COMMIT_EDITMSG for a new commit: an empty first line for the message (or the
- * one `git merge --squash` prepared), its help text, then the status as comments (with `-a`,
- * tracked changes count as staged).
+ * one `git merge --squash` or `git cherry-pick -n` prepared), its help text, then the status as
+ * comments (with `-a`, tracked changes count as staged).
  */
 function newCommitTemplate(status: GitStatusData, all: boolean, prepared: string | null): string {
   const tracked = new Set(all ? trackedChanges(status.entries).map((entry) => entry.path) : []);
@@ -99,7 +101,12 @@ async function openCommitEditor(
     kind: "commit",
     purpose: "message",
     file: "COMMIT_EDITMSG",
-    content: newCommitTemplate(status, all, await readSquashMessage(ctx)),
+    content: newCommitTemplate(
+      status,
+      all,
+      // A rebase's MERGE_MSG is the message of the step it stopped at, not of new commits.
+      status.merge?.kind === "rebase" ? null : await readPreparedMessage(ctx),
+    ),
     amend: false,
     ...(all ? { all } : {}),
   });
@@ -145,14 +152,14 @@ export async function runCommit(ctx: GitContext, input: GitCommitInput): Promise
   }
   const operation = merge ? operationKind(merge) : null;
   const amendHead = input.amend ? await resolveRefOrNull(ctx, "HEAD") : null;
-  // A rebase stopped with nothing to resolve (`edit`, `break`, or a step already committed)
-  // leaves HEAD's commit free to amend, as in Git.
-  const rebaseIdle = operation === "rebase" && merge?.rebase?.current === null;
-  if (input.amend && ((merge !== null && !rebaseIdle) || amendHead === null)) {
+  // A rebase stopped with nothing to resolve (`edit`, `break`, or a step already committed), or a
+  // paused sequence, has nothing for `git commit` to conclude. HEAD's commit is free to amend.
+  const concluding = merge !== null && concludesWithCommit(merge);
+  if (input.amend && (concluding || amendHead === null)) {
     return failure(
       gitError(
         "INVALID_ARGUMENT",
-        merge !== null
+        concluding
           ? "fatal: cannot amend a commit while an operation is in progress"
           : "fatal: there is no commit to amend",
       ),
@@ -165,8 +172,6 @@ export async function runCommit(ctx: GitContext, input: GitCommitInput): Promise
       all: input.all === true,
     });
   }
-  // A rebase step that was already committed has nothing left for `git commit` to conclude.
-  const concluding = merge !== null && !(operation === "rebase" && merge.rebase?.current === null);
   // `git commit` with no `-m` at all opens the editor, once there is something to commit.
   // (`-m "  "` is a message the learner typed, and is refused below.)
   if (!input.amend && !concluding && input.message === "") {
@@ -207,6 +212,11 @@ export async function runCommit(ctx: GitContext, input: GitCommitInput): Promise
   // A merge commit may record no changes of its own (e.g. every conflict resolved to our version).
   if (operation !== "merge" && !input.amend && !hasStagedChanges(status.entries)) {
     if (concluding && (operation === "cherry-pick" || operation === "revert")) {
+      if (merge.sequence) {
+        // The sequence waits for `--skip`, as in Git.
+        const message = emptyStepMessage(operation);
+        return failure(gitError("EMPTY_COMMIT", message), `${message}\n${formatStatus(status)}`);
+      }
       // Every change was resolved away: there is nothing left to pick or revert.
       await clearMergeState(ctx);
       return failure(
@@ -255,6 +265,15 @@ export async function runCommit(ctx: GitContext, input: GitCommitInput): Promise
       conflicts: [],
       touched: [],
       rebase: { ...merge.rebase, current: null },
+    });
+  } else if (merge?.sequence && merge.sequence.todo.length > 0) {
+    // The stopped commit is done; `--continue` applies the rest.
+    await clearPreparedMessage(ctx);
+    await writeMergeState(ctx, {
+      ...merge,
+      conflicts: [],
+      touched: [],
+      sequence: { ...merge.sequence, paused: merge.sequence.paused ?? "next" },
     });
   } else {
     // Also without an operation: the commit uses up the message a squash merge prepared.

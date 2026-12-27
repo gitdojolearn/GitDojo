@@ -1,6 +1,6 @@
 "use client";
 
-import { cn } from "@gitdojo/ui";
+import { Badge, cn } from "@gitdojo/ui";
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { type CSSProperties } from "react";
 import {
@@ -53,6 +53,7 @@ export function CommitNode({ data }: NodeProps<CommitFlowNode>) {
     lane,
     railWidth,
     isMerge,
+    applying,
   } = data;
   const dotX = laneCenterX(lane);
 
@@ -83,6 +84,11 @@ export function CommitNode({ data }: NodeProps<CommitFlowNode>) {
           currentBranch={currentBranch}
           motion={refMotion}
         />
+        {applying ? (
+          <Badge tone="warning" data-testid="applying-label" className="ml-1">
+            {applying === "revert" ? "Reverting" : "Cherry-picking"}
+          </Badge>
+        ) : null}
       </div>
       <span
         aria-hidden="true"

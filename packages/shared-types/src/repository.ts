@@ -145,6 +145,16 @@ export interface MergeState {
    * continue or abort; this goes away once the last conflict is resolved.
    */
   squash?: true;
+  /**
+   * `git cherry-pick -n` / `git revert -n`. A single `cherry-pick -n` that conflicts is like a
+   * squash: nothing to continue or abort.
+   */
+  noCommit?: true;
+  /**
+   * Several commits are being cherry-picked or reverted: how many are left after this one.
+   * `paused`: none is half-applied right now, and `--continue` goes on with the next.
+   */
+  sequence?: { remaining: number; paused?: true };
 }
 
 /** One `git stash` entry, newest first. */

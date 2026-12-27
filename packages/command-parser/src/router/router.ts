@@ -2,8 +2,10 @@ import {
   CLONE_USAGE,
   CONFIG_USAGE,
   MERGE_USAGE,
+  PICK_USAGE,
   REBASE_USAGE,
   TAG_USAGE,
+  type GitEngine,
   type GitPullMode,
   type GitSequencerAction,
 } from "@gitdojo/git-engine";
@@ -226,20 +228,14 @@ const gitHandlers: Record<SupportedGitCommand, GitHandler> = {
       ...(paths.length > 0 ? { paths } : {}),
     });
   },
-  revert: (parsed, { git }) => {
-    const action = sequencerAction(parsed);
-    if (action === "conflict")
-      return invalidArgument("fatal: choose one of --continue, --abort and --skip");
-    if (action) return git.sequencer("revert", action);
-    return git.revert(parsed.args[0] ?? "");
-  },
-  "cherry-pick": (parsed, { git }) => {
-    const action = sequencerAction(parsed);
-    if (action === "conflict")
-      return invalidArgument("fatal: choose one of --continue, --abort and --skip");
-    if (action) return git.sequencer("cherry-pick", action);
-    return git.cherryPick(parsed.args[0] ?? "");
-  },
+  revert: (parsed, { git }) =>
+    pick("revert", parsed, git) ?? git.revert(parsed.args, { noCommit: parsed.flags.n === true }),
+  "cherry-pick": (parsed, { git }) =>
+    pick("cherry-pick", parsed, git) ??
+    git.cherryPick(parsed.args, {
+      noCommit: parsed.flags.n === true,
+      recordOrigin: parsed.flags.x === true,
+    }),
   stash: (parsed, context) => {
     const [first, reference] = parsed.args;
     const subcommand = first ?? "push";
@@ -447,6 +443,24 @@ function sequencerAction(parsed: ParsedCommand): GitSequencerAction | "conflict"
   );
   if (actions.length > 1) return "conflict";
   return actions[0] ?? null;
+}
+
+/** `--continue`, `--abort` or `--skip` of a cherry-pick or revert, or `null` to start one. */
+function pick(
+  operation: "cherry-pick" | "revert",
+  parsed: ParsedCommand,
+  git: GitEngine,
+): Promise<GitCommandResult> | null {
+  const action = sequencerAction(parsed);
+  if (action === null) return null;
+  if (action === "conflict")
+    return invalidArgument("fatal: choose one of --continue, --abort and --skip");
+  if (parsed.args.length > 0) return invalidArgument(PICK_USAGE[operation]);
+  const option = parsed.flags.n === true ? "--no-commit" : parsed.flags.x === true ? "-x" : null;
+  if (option !== null) {
+    return invalidArgument(`fatal: ${operation}: ${option} cannot be used with --${action}`);
+  }
+  return git.sequencer(operation, action);
 }
 
 function invalidArgument(message: string): Promise<GitCommandResult> {

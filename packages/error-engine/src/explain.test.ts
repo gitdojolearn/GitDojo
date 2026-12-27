@@ -161,6 +161,47 @@ describe("explainCommand", () => {
     expect((await run("git restore README.md"))?.hints?.[0]).toContain("`git merge --abort`");
   });
 
+  it("explains empty ranges and a sequence of picks that stopped", async () => {
+    await firstCommit();
+    await run("git switch -c feature");
+    for (const [message, text] of [
+      ["One", "one\n"],
+      ["Two", "two\n"],
+    ] as const) {
+      await files.writeFile(WS, "README.md", text);
+      await run(`git commit -am "${message}"`);
+    }
+    await run("git switch main");
+
+    const empty = await run("git cherry-pick feature..main");
+    expect(empty?.code).toBe("EMPTY_RANGE");
+    expect(empty?.hints?.join("\n")).toContain("git cherry-pick main..feature");
+
+    // Copied onto another commit: on its own parent, the copy could be the very same commit.
+    await files.writeFile(WS, "main.txt", "main\n");
+    await run("git add main.txt");
+    await run('git commit -m "Main"');
+    await run("git cherry-pick feature~1");
+    const applied = await run("git cherry-pick main..feature");
+    expect(applied?.code).toBe("EMPTY_COMMIT");
+    expect(applied?.hints?.[0]).toContain("git cherry-pick --skip");
+    const busy = await run("git cherry-pick feature");
+    expect(busy?.code).toBe("OPERATION_IN_PROGRESS");
+    expect(busy?.hints?.join("\n")).toContain("git cherry-pick --skip");
+    await run("git cherry-pick --abort");
+
+    await files.writeFile(WS, "README.md", "mine\n");
+    await run('git commit -am "Mine"');
+    const conflict = await run("git cherry-pick feature~2..feature");
+    expect(conflict?.code).toBe("MERGE_CONFLICT");
+    expect(conflict?.hints?.join("\n")).toContain("1 more commit is waiting after this one.");
+    await run("git cherry-pick --abort");
+
+    const staged = await run("git cherry-pick -n feature");
+    expect(staged?.hints?.join("\n")).toContain("git reset --hard");
+    expect(staged?.hints?.join("\n")).not.toContain("--continue");
+  });
+
   it("notices a detached HEAD and commits left behind", async () => {
     await firstCommit();
     const detached = await run("git switch --detach HEAD");

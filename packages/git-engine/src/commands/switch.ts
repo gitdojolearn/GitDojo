@@ -7,7 +7,12 @@ import {
   type GitSwitchData,
   type GitSwitchResult,
 } from "../engine/git-engine";
-import { clearMergeState, readMergeState } from "../engine/merge-state";
+import {
+  clearMergeState,
+  hasOnlyConflicts,
+  operationKind,
+  readMergeState,
+} from "../engine/merge-state";
 import { logBranchMove, logHeadMove, previousCheckout } from "../engine/reflog";
 import {
   currentBranch,
@@ -337,12 +342,14 @@ async function switchPreconditions(ctx: GitContext, name: string): Promise<GitSw
   if (!(await isRepository(ctx))) return notARepository();
   const operation = await readMergeState(ctx);
   if (operation) {
-    // A squash has no merge to abort.
-    const cancel = operation.squash ? "git reset --hard" : "git merge --abort";
+    const kind = operationKind(operation);
+    const cancel = hasOnlyConflicts(operation) ? "git reset --hard" : `git ${kind} --abort`;
+    const finish =
+      kind === "merge" || hasOnlyConflicts(operation) ? "git commit" : `git ${kind} --continue`;
     return failure(
       gitError(
         "MERGE_IN_PROGRESS",
-        `error: you need to resolve your current index first\nhint: Finish the merge with 'git commit', or cancel it with '${cancel}'.`,
+        `error: you need to resolve your current index first\nhint: Finish the ${kind} with '${finish}', or cancel it with '${cancel}'.`,
       ),
     );
   }
